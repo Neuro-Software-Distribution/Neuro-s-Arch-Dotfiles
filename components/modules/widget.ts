@@ -1,5 +1,6 @@
 import { Widget, App, Astal } from "astal/gtk3"
 import Gdk from "gi://Gdk?version=3.0"
+import GLib from "gi://GLib"
 const W = Widget
 export { App, Astal }
 
@@ -16,6 +17,20 @@ export const monitorAtPoint = (x, y) => {
  const d = Gdk.Display.get_default()
  return d.get_monitor_at_point(x, y)
  } catch { return null }
+}
+// GTK 3 cannot reliably report global pointer coordinates on Wayland.
+export const compositorMonitor = () => {
+ try {
+ const [ok, output, , status] = GLib.spawn_sync(null, ["timeout", "1", "hyprctl", "cursorpos", "-j"], null, GLib.SpawnFlags.SEARCH_PATH, null)
+ if (ok && status === 0) {
+ const position = JSON.parse(new TextDecoder().decode(output))
+ if (Number.isFinite(position.x) && Number.isFinite(position.y)) {
+ const monitor = monitorAtPoint(position.x, position.y)
+ if (monitor) return monitor
+ }
+ }
+ } catch (e) { print("[monitor] cursor lookup:", e) }
+ return activeMonitor()
 }
 export const Anchor = Astal.WindowAnchor
 export const Layer = Astal.Layer

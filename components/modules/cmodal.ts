@@ -1,7 +1,7 @@
 import { RUNTIME_DIR } from "../../env.ts"
 
 
-import { Window, DrawingArea, EventBox, activeMonitor, monitorAtPoint } from "./widget.ts"
+import { Window, DrawingArea, EventBox, activeMonitor, compositorMonitor } from "./widget.ts"
 import { Layer, Exclusivity, Keymode } from "./widget.ts"
 
 const SS_DEFAULT = 1
@@ -988,13 +988,15 @@ const PwrCtrl = () => {
 
 const procRow = (ctx, push, x, ry, w, p, on, cpuHX, memHX, onClick, onRight, pinned = false) => {
     const [BR, BG, BB] = rcBase(), LBL = rcLabel(), ACX = rcAcc()
-    const hl = on ? [1, 0.4, 0.44] : ACX
+    const hl = on ? USER.press : ACX
     rowPath(ctx, x, ry, w, ROW_H); ctx.setSourceRGBA(on ? hl[0] * 0.2 : BR * 0.16, on ? hl[1] * 0.2 : BG * 0.16, on ? hl[2] * 0.24 : BB * 0.22, on ? 0.55 : 0.3); ctx.fill()
     rowPath(ctx, x, ry, w, ROW_H); ctx.setSourceRGBA(on ? hl[0] : BR, on ? hl[1] : BG, on ? hl[2] : BB, on ? 0.97 : 0.5); ctx.setLineWidth(on ? 1.2 : 0.9); ctx.stroke()
     let nx = x + 12
     if (pinned) { ctx.selectFontFace(ICONF, 0, 0); ctx.setFontSize(10); ctx.setSourceRGBA(hl[0], hl[1], hl[2], 0.95); ctx.moveTo(x + 10, ry + ROW_H / 2 + 4); ctx.showText(ch(0xf08d)); nx = x + 28 }
-    const lim = pinned ? 15 : 18, nm = p.name.length > lim ? p.name.slice(0, lim - 1) + "…" : p.name
-    pango(ctx, nx, ry + ROW_H / 2 + 4, nm, TITLE, true, 12, on ? hl : LBL, 0.95)
+    const label = `${p.pid}  ${p.name}`
+    const lim = Math.max(12, Math.floor((cpuHX - nx - 30) / 7))
+    const nm = label.length > lim ? label.slice(0, lim - 1) + "…" : label
+    pango(ctx, nx, ry + ROW_H / 2 + 4, nm, MONO, true, 11, on ? hl : LBL, 0.95)
     ctx.selectFontFace(MONO, 0, 0); ctx.setFontSize(10)
     const cs = `${p.cpu}%`, ms = `${p.mem}%`
     txt(ctx, cpuHX - ctx.textExtents(cs).width, ry + ROW_H / 2 + 4, cs, MONO, 10, on ? hl : ACX, 0.92)
@@ -1004,7 +1006,7 @@ const procRow = (ctx, push, x, ry, w, p, on, cpuHX, memHX, onClick, onRight, pin
 const drawProcList = (ctx, push, x, y, w, h, items, scroll, sel, pinned, onClick, onRight) => {
     const [BR, BG, BB] = rcBase(), LBL = rcLabel()
     const cpuHX = x + w - 92, memHX = x + w - 26
-    txt(ctx, x + 6, y + 8, "PROCESS", MONO, 8.5, LBL, 0.5)
+    txt(ctx, x + 6, y + 8, "PID  PROCESS", MONO, 8.5, LBL, 0.7)
     ctx.selectFontFace(MONO, 0, 0); ctx.setFontSize(8.5)
     txt(ctx, cpuHX - ctx.textExtents("CPU").width, y + 8, "CPU", MONO, 8.5, LBL, 0.5)
     txt(ctx, memHX - ctx.textExtents("MEM").width, y + 8, "MEM", MONO, 8.5, LBL, 0.5)
@@ -1482,7 +1484,7 @@ fi`).then(() => timeout(200, fetchInitApps))
             // A quiet, opaque console surface keeps real data legible over any wallpaper.
             ctx.setSourceRGBA(0.015, 0.018, 0.035, 0.70); ctx.rectangle(0, 0, SW, SH); ctx.fill()
             const left = X + 20, top = Y + 20, right = X + W - 20, bottom = Y + H - 20
-            const cutX = 82, cutY = 30
+            const cutX = 64, cutY = 64
             ctx.newPath(); ctx.moveTo(left, top); ctx.lineTo(right - cutX, top)
             ctx.lineTo(right, top + cutY); ctx.lineTo(right, bottom - cutY)
             ctx.lineTo(right - cutX, bottom); ctx.lineTo(left + cutX, bottom)
@@ -1494,7 +1496,7 @@ fi`).then(() => timeout(200, fetchInitApps))
             txt(ctx, X + 46, Y + 70, "LOCAL NODE / DIAGNOSTIC UPLINK", MONO, 8, SYSC, 0.45)
             const status = `CPU ${st.cpu}%    MEM ${Math.round(memF * 100)}%    UP ${st.uptime}`
             ctx.selectFontFace(MONO, 0, 0); ctx.setFontSize(10)
-            txt(ctx, X + W - 46 - ctx.textExtents(status).width, Y + 55, status, MONO, 10, SYSC, 0.8)
+            txt(ctx, X + (W - ctx.textExtents(status).width) / 2, bottom - 16, status, MONO, 10, SYSC, 0.8)
             const tabs = [["1 PROCESSES", "task"], ["2 SYSTEM", "system"], ["3 STARTUP", "init"], ["4 LOGS", "logs"]]
             const tabY = Y + 76
             let tabX = X + 46
@@ -1553,7 +1555,6 @@ fi`).then(() => timeout(200, fetchInitApps))
                 const pinned = st.sel ? (st.selProc || st.procs.find((p) => p.pid === st.sel)) : null
                 const rest = pinned ? st.procs.filter((p) => p.pid !== st.sel) : st.procs
                 drawProcList(ctx, g.push, mx, ly, mw, lh, rest, st.scroll, st.sel, pinned, select, (p) => { select(p); killSel() })
-                txt(ctx, X + 46, Y + H - 22, "1–4 / LEFT–RIGHT tabs · UP–DOWN select · RIGHT-CLICK kills · ESC closes", MONO, 9, SYSDIM, 0.5)
             } else if (st.tab === "system") {
             groupLabel(ctx, mx, cy3, "// SYS_INFO")
                   const sw4 = (mw - 28) / 3, gpuOk = st.sysInfo.gpuLoad >= 0
@@ -1648,7 +1649,7 @@ fi`).then(() => timeout(200, fetchInitApps))
                   initRow(ctx, g.push, mx, ly + i * step, mw, st.initApps[idx], toggleAutostart)
                 }
                 ctx.restore()
-                txt(ctx, X + 46, Y + H - 22, "1–4 / LEFT–RIGHT tabs · UP–DOWN select · ENTER toggles · ESC closes", MONO, 9, SYSDIM, 0.5)
+                if (!st.initApps.length) txt(ctx, mx + 10, ly + 24, "NO STARTUP ENTRIES", MONO, 11, SYSC, 0.65)
           } else if (st.tab === "logs") {
               groupLabel(ctx, mx, cy3, "// INFO_LOGS")
             const fx0 = mx, fy0 = cy3 + 20, fw0 = mw
@@ -1657,13 +1658,13 @@ fi`).then(() => timeout(200, fetchInitApps))
               ctx.save(); ctx.rectangle(fx0 + 10, fy0 + 10, fw0 - 20, fh0 - 20); ctx.clip()
                 const lh2 = 15, vis2 = Math.floor((fh0 - 20) / lh2)
               const lgLines = st.logLines.slice(-vis2)
+              if (!lgLines.length) txt(ctx, fx0 + 16, fy0 + 24, "NO LOG ENTRIES AVAILABLE", MONO, 11, SYSC, 0.65)
             lgLines.forEach((line, i) => {
                   const low = line.toLowerCase()
                 const lcol: any = /error|fail|critical/.test(low) ? SYSR : (/warn/.test(low) ? SYSY : SYSC)
                   txt(ctx, fx0 + 16, fy0 + 22 + i * lh2, line.slice(0, 180), MONO, 8.5, lcol, 0.85, 0)
             })
               ctx.restore()
-            txt(ctx, X + 46, Y + H - 22, "1–4 / LEFT–RIGHT tabs · journalctl -n 200 · ESC closes", MONO, 9, SYSDIM, 0.5)
             }
         },
     })
@@ -1905,22 +1906,6 @@ const UpdCtrl = () => {
 }
 
 let sysInst: any = null, sysKey = ""
-// GTK 3 on Wayland may report pointer coordinates as (0, 0), regardless of
-// the actual output. Hyprland knows the global cursor position; use it for
-// this keyboard-invoked overlay and fall back if the compositor is unavailable.
-const systemMonitorTarget = () => {
-  try {
-    const [ok, output, , status] = GLib.spawn_sync(null, ["timeout", "1", "hyprctl", "cursorpos", "-j"], null, GLib.SpawnFlags.SEARCH_PATH, null)
-    if (ok && status === 0) {
-      const position = JSON.parse(new TextDecoder().decode(output))
-      if (Number.isFinite(position.x) && Number.isFinite(position.y)) {
-        const monitor = monitorAtPoint(position.x, position.y)
-        if (monitor) return monitor
-      }
-    }
-  } catch (e) { print("[system-monitor] cursor lookup:", e) }
-  return activeMonitor()
-}
 const sysDims = (m) => {
   try {
     const g = m && m.get_geometry ? m.get_geometry() : null
@@ -1948,7 +1933,7 @@ export const closeAllModals = () => {
 
 export const toggleModal = (name) => {
     if (name === "mic") name = "vol"
-    const target = name === "sys" ? systemMonitorTarget() : null
+    const target = name === "sys" ? compositorMonitor() : null
     if (name === "sys") sysGet(target)
     for (const k in cregistry) if (k !== name) cregistry[k].close()
     if (cregistry[name]) { cregistry[name].toggle(target) }

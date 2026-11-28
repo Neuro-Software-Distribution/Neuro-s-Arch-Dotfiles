@@ -10,6 +10,10 @@ typography and controllable neon, without reproducing a game HUD.
 
 ## Current stage and next decisions
 
+- **In development:** system-monitor process/list polish and an Intercom/Apps
+  visual and keyboard pass. Review them in a live session, including actual tray
+  menus, before treating their visual or interaction design as final.
+
 - **Built in source:** three optional trays, independent utility shortcuts,
   secondary-color attention on selected surfaces, a design-study overlay, the
   upper-right messages panel, and the six-action utility wheel beta. Weather and

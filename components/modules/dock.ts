@@ -5,7 +5,8 @@ import { interval, timeout, execAsync } from "astal"
 import { toggleModal, isModalOpen, onModalChange } from "./cmodal.ts"
 import { togglePlayer, isPlayerOpen, onPlayerChange, playPauseActive } from "./player.ts"
 import { makePlane, strokePath, tiltText, fillQuad } from "./proj.ts"
-import { NEON, f, onColorChange, neonBtn } from "./colors.ts"
+import { NEON, f, onColorChange } from "./colors.ts"
+import { attentionGlow, drawAttentionEdge } from "./attention.ts"
 import { animOn } from "./config.ts"
 import { polygonRects } from "./input-region.ts"
 import { CYBER_DIR, scaleOf } from "../../env.ts"
@@ -145,11 +146,23 @@ const hoverers: any[] = []
 const hoverBus: any = { key: null }
 const kickHover = () => { for (const h of hoverers) h() }
 
+// Blend icons and shortcut badges to the active secondary palette while the
+// shared attention renderer advances that accent around each frame.
+const controlAccent = (base: number[], progress: number, active: boolean): number[] => {
+ const amount = active ? 1 : Math.max(0, Math.min(1, progress))
+ return base.map((value, i) => value + (NEON.press[i] - value) * amount)
+}
+
 const makeHover = (layout: typeof VLAYOUT, hv: any, getHovered: () => string | null, area: any, tickMs = 40) => {
  let hoverT: any = null
  const pump = () => {
      let busy = false
      const hovered = getHovered()
+     if (!animOn("animInteraction")) {
+         for (const s of layout) hv[s.k] = hovered === s.k ? 1 : 0
+         if (hoverT) { hoverT.cancel(); hoverT = null }
+         area.queue_draw(); return
+     }
      for (const s of layout) { const tgt = hovered === s.k ? 1 : 0; const cur = hv[s.k] || 0; if (Math.abs(tgt - cur) > 0.015) { hv[s.k] = cur + (tgt - cur) * 0.3; busy = true } else if (cur !== tgt) hv[s.k] = tgt }
      if (busy) { area.queue_draw(); if (!hoverT) hoverT = interval(tickMs, pump) }
      else if (hoverT) { hoverT.cancel(); hoverT = null }
@@ -173,17 +186,17 @@ const VertDock = (mon?: any) => {
  area.connect("draw", (_w, ctx) => {
  ctx.scale(S, S)
  for (const s of layout) {
- const t = tileOf(s.k), hov = hv[s.k] || 0, edge = (open[s.k] || (neonBtn.value && hov > 0.04)) ? NEON.dockvh : NEON.dockv
+ const t = tileOf(s.k), hov = hv[s.k] || 0, edge = controlAccent(NEON.dockv, hov, !!open[s.k])
  const fr = vertSlotFrame(s.x, s.y, s.w, s.h)
  const [br, bg, bb] = f([4, 9, 13])
  ctx.newPath(); fr.map(([u, v]) => vsp.project(u, v)).forEach(([x, y]: [number, number], j: number) => j ? ctx.lineTo(x, y) : ctx.moveTo(x, y)); ctx.closePath()
  ctx.setSourceRGBA(br + hov * 0.05, bg + hov * 0.09, bb + hov * 0.11, 0.55 + hov * 0.2); ctx.fill()
- if (hov > 0.02) { ctx.setOperator(12); strokePath(ctx, vsp, fr, edge, hov * 0.5, 3.4, true); ctx.setOperator(2) }
- strokePath(ctx, vsp, fr, edge, Math.min(1, (open[s.k] ? 0.9 : 0.6) + hov * 0.4), 1.4, true)
+ strokePath(ctx, vsp, fr, NEON.dockv, 0.6, 1.0, true)
+ if (hov > 0 || open[s.k]) drawAttentionEdge(ctx, fr.map(([u, v]) => vsp.project(u, v)), open[s.k] ? 1 : hov, false, 0.65)
   const isz = s.h * 0.35
   const ialpha = Math.min(1, (on[s.k] ? 1 : 0.78) + hov * 0.22)
   if (t.eq) drawEq(ctx, vsp, s, edge, ialpha)
-  else tiltText(ctx, vsp, s.x + s.w / 2, s.y + s.h * 0.60, t.icon, ICONF, isz, edge, ialpha, { align: "c", extraRotate: 0.10, glow: (on[s.k] ? 0.4 : 0) + hov * 0.5 })
+  else tiltText(ctx, vsp, s.x + s.w / 2, s.y + s.h * 0.60, t.icon, ICONF, isz, edge, ialpha, { align: "c", extraRotate: 0.10, glow: ((on[s.k] ? 0.4 : 0) + hov * 0.5) * attentionGlow() })
  drawBadgeBox(ctx, vsp, 0, s.y + (s.h - BADGE) / 2, BADGE, t.sc, edge)
  }
  return false
@@ -234,15 +247,15 @@ const HorizDock = (mon?: any) => {
  area.connect("draw", (_w, ctx) => {
  ctx.scale(S, S)
  for (const s of HLAYOUT) {
- const t = tileOf(s.k), hov = hv[s.k] || 0, edge = (open[s.k] || (neonBtn.value && hov > 0.04)) ? NEON.dockhh : NEON.dockh
+ const t = tileOf(s.k), hov = hv[s.k] || 0, edge = controlAccent(NEON.dockh, hov, !!open[s.k])
  const fr = horizSlotFrame(s.x, s.y, s.w, s.h)
  const [br, bg, bb] = f([4, 9, 13])
  ctx.newPath(); fr.map(([u, v]) => hsp.project(u, v)).forEach(([x, y]: [number, number], j: number) => j ? ctx.lineTo(x, y) : ctx.moveTo(x, y)); ctx.closePath()
  ctx.setSourceRGBA(br + hov * 0.05, bg + hov * 0.09, bb + hov * 0.11, 0.55 + hov * 0.2); ctx.fill()
- if (hov > 0.02) { ctx.setOperator(12); strokePath(ctx, hsp, fr, edge, hov * 0.5, 3.4, true); ctx.setOperator(2) }
- strokePath(ctx, hsp, fr, edge, Math.min(1, (open[s.k] ? 0.9 : 0.6) + hov * 0.4), 1.4, true)
+ strokePath(ctx, hsp, fr, NEON.dockh, 0.6, 1.0, true)
+ if (hov > 0 || open[s.k]) drawAttentionEdge(ctx, fr.map(([u, v]) => hsp.project(u, v)), open[s.k] ? 1 : hov, false, 0.65)
   const isz = s.h * 0.42
-  tiltText(ctx, hsp, s.x + s.w / 2 + 0.5, s.y + s.h * 0.62, t.icon, ICONF, isz, edge, Math.min(1, (on[s.k] ? 1 : 0.78) + hov * 0.22), { align: "c",extraRotate: 0.05, glow: (on[s.k] ? 0.4 : 0) + hov * 0.5 })
+  tiltText(ctx, hsp, s.x + s.w / 2 + 0.5, s.y + s.h * 0.62, t.icon, ICONF, isz, edge, Math.min(1, (on[s.k] ? 1 : 0.78) + hov * 0.22), { align: "c",extraRotate: 0.05, glow: ((on[s.k] ? 0.4 : 0) + hov * 0.5) * attentionGlow() })
  drawBadgeBox(ctx, hsp, s.x + (s.w - BADGE) / 2, HSH + BGAP, BADGE, t.sc, edge)
  }
  return false

@@ -6,6 +6,14 @@ notes. Implementation status describes the checkout, not a confirmed live sessio
 
 ## Current implementation snapshot — 2026-11-28
 
+- Development-branch polish: the system-monitor process selection uses the
+  secondary accent and includes PIDs; Startup and Logs have empty states.
+  Intercom and its Apps tray have cut-corner tabs and matching selection states.
+  Tab switches views, arrows select, Enter activates, Menu or Shift+F10 opens
+  a tray menu, and Escape goes back or closes. Intercom uses the compositor's
+  cursor position for monitor placement. Live notification delivery and panel
+  placement were checked; full keyboard and tray-app interaction needs review.
+
 - The first retro-futurist design pass is implemented in the system monitor:
   cut-corner dark console, palette-driven animated tab attention and keyboard
   navigation (1–4 or left/right for views, up/down for processes and startup,
@@ -224,8 +232,8 @@ Packaging, a tested dependency set, clean-VM installation/upgrade/rollback,
 lock/PAM recovery, suspend/resume and broader hardware/accessibility/soak testing
 remain open as recorded in `RELIABILITY_AUDIT.md`.
 
-All four planning documents are currently ignored by the repository’s Markdown
-ignore rule; updates remain local unless their tracking policy is changed.
+The four planning documents are tracked explicitly despite the general Markdown
+ignore rule. The current development changes remain on the development branch.
 
 ---
 

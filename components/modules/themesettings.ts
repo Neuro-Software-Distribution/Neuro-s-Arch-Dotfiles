@@ -319,7 +319,7 @@ export const closeThemeSettings = () => oldCtrl.close()
 
 type ColRow = [string, string, boolean]
 const SECTIONS: [string, ColRow[]][] = [
-    ["// GENERAL", [
+    ["CORE // GENERAL", [
         ["cyan", "ACCENT COLOR", false],
         ["modalbg", "MODALS BACKGROUND", true],
         ["glassacc", "MODALS FOREGROUND", false],
@@ -327,29 +327,29 @@ const SECTIONS: [string, ColRow[]][] = [
         ["wheelbg", "WHEEL BACKGROUND", true],
         ["wheelfg", "WHEEL FOREGROUND", false],
     ]],
-    ["// DOCK", [
+    ["SHELL // DOCK", [
         ["dockv", "VERTICAL DOCK", false],
         ["dockvh", "VERTICAL HOVER", false],
         ["dockh", "HORIZONTAL DOCK", false],
         ["dockhh", "HORIZONTAL HOVER", false],
     ]],
-    ["// LAUNCHER", [
+    ["SHELL // LAUNCHER", [
         ["launchico", "LAUNCHER ICON", false],
         ["maptile", "SHARED IMAGE TINT", true],
         ["launchlbl", "LAUNCHER LABEL", false],
     ]],
-    ["// WEATHER", [
+    ["FEED // WEATHER", [
         ["mapclock", "CLOCK", false],
         ["mapcity", "CITY", false],
         ["mapaccent", "TEXT ACCENT", false],
         ["mapwx", "WEATHER", false],
         ["netinfo", "FORECAST FOREGROUND", false],
     ]],
-    ["// MARKET", [
+    ["FEED // MARKET", [
         ["mktacc", "MARKET ACCENT", false],
         ["mkthov", "MARKET HOVER", false],
     ]],
-    ["// POPUPS", [
+    ["SIGNAL // POPUPS", [
         ["aurbg", "AUR FRAME BACKGROUND", true],
         ["aurfg", "AUR FRAME FOREGROUND", false],
         ["auricon", "AUR ICON", false],
@@ -365,7 +365,7 @@ const SECTIONS: [string, ColRow[]][] = [
         ["notifbg", "NOTIFICATION BACKGROUND", true],
         ["notiflbl", "NOTIFICATION LABELS", false],
     ]],
-    ["// RADIOPORT", [
+    ["SIGNAL // RADIOPORT", [
         ["radiotitle", "HEADER TITLE", false],
         ["radiohdrbg", "HEADER BACKGROUND", true],
         ["radioacc", "RADIOPORT ACCENT", false],
@@ -374,14 +374,14 @@ const SECTIONS: [string, ColRow[]][] = [
         ["radiotrkbg", "TRACKS BACKGROUND", true],
         ["radioctl", "RADIOPORT CONTROLS", false],
     ]],
-    ["// CYBERFRAME", [
+    ["SHELL // CYBERFRAME", [
         ["sysveil", "FRAME ACCENT", false],
         ["overlay", "ALERT / REGION FRAME", false],
         ["f25", "ALERT TEXT", false],
         ["dock", "HUD MASTER ACCENT", false],
         ["press", "PRESS ACCENT", false],
     ]],
-    ["// BASE PALETTE", [
+    ["CHROMA // BASE COLORS", [
         ["red", "CORE RED", false],
         ["magenta", "MAGENTA", false],
         ["green", "GREEN", false],
@@ -409,7 +409,7 @@ const CROW_H = 32
 const CSEC_H = 40
 
 export const drawColors = (ctx, g, x, y, w) => {
-    sectionHeader(ctx, g, x, y, "// PALETTE", w, 12)
+    sectionHeader(ctx, g, x, y, "CHROMA // PALETTES", w, 12)
     const names = Object.keys(PALETTES), cols = 4, bw = (w - (cols - 1) * 8) / cols, bh = 32, top = y + 16
     names.forEach((name, i) => {
         const bx = x + (i % cols) * (bw + 8), by = top + Math.floor(i / cols) * (bh + 8)
@@ -737,7 +737,7 @@ const liveHeldAsCombo = (): string | null => {
 const openAppsMenuForKeybind = () => {
     openWheel({
         title: "PICK APP",
-        subtitle: "// KEYBIND — SELECT AN APP",
+        subtitle: "INPUT // SELECT AN APP",
         footer: "[ SCROLL / CLICK ] PICK   [ ESC ] BACK",
         searchable: true,
         reserveX: 600,
@@ -1049,7 +1049,7 @@ const drawSubHeader = (ctx, g, x, y, w, label) => {
 
 const drawCaptureForm = (ctx, g, x, y, w) => {
     let cy = y
-    const title = kbCaptureKind === "thememod" ? "// EDIT THEME MOD" : kbCaptureKind === "newuser" ? "// ADD KEYBIND" : kbCaptureKind === "user" ? "// EDIT USER BIND" : "// REBIND THEME ACTION"
+    const title = kbCaptureKind === "thememod" ? "INPUT // EDIT THEME MOD" : kbCaptureKind === "newuser" ? "INPUT // ADD KEYBIND" : kbCaptureKind === "user" ? "INPUT // EDIT USER BIND" : "INPUT // REBIND THEME ACTION"
     sectionHeader(ctx, g, x, cy, title, w)
     cy += 22
 
@@ -1236,7 +1236,7 @@ export const drawKeybinds = (ctx, g, x, y, w) => {
         const r = rows[i]
         if (r.kind === "theme") {
             if (lastSection !== "theme") {
-                layout.push({ y: yAcc, h: 32, kind: "section", label: "// THEME KEYBINDS", rowIdx: -1 })
+                layout.push({ y: yAcc, h: 32, kind: "section", label: "INPUT // THEME KEYBINDS", rowIdx: -1 })
                 yAcc += 32
                 lastSection = "theme"
                 lastSubgroup = null
@@ -1248,7 +1248,7 @@ export const drawKeybinds = (ctx, g, x, y, w) => {
             }
         } else if (r.kind === "user-bind" || r.kind === "user-add") {
             if (lastSection !== "user") {
-                layout.push({ y: yAcc, h: 32, kind: "section", label: "// USER KEYBINDS", rowIdx: -1 })
+                layout.push({ y: yAcc, h: 32, kind: "section", label: "INPUT // USER KEYBINDS", rowIdx: -1 })
                 yAcc += 32
                 lastSection = "user"
                 lastSubgroup = null
@@ -2043,7 +2043,7 @@ const drawWmSlider = (ctx, g, x, ry, w, key, min, max, fmt) => {
 
 const WM_SECTIONS: { title: string; keys: string[]; rows: { t: "tog" | "sld" | "sel" | "col" | "car" | "apps" | "corner"; k: string; label: string; grp?: string }[] }[] = [
     {
-        title: "// ::window transparency",
+        title: "OPTICS // WINDOW TRANSPARENCY",
         keys: ["wmOpacity", "wmOpacityVal", "wmOpacityMode", "wmOpacityApps"],
         rows: [
             { t: "tog", k: "wmOpacity", label: "WINDOW BACKGROUND TRANSPARENCY" },
@@ -2053,7 +2053,7 @@ const WM_SECTIONS: { title: string; keys: string[]; rows: { t: "tog" | "sld" | "
         ],
     },
     {
-        title: "// ::glow & shadow",
+        title: "OPTICS // GLOW & SHADOW",
         keys: ["wmGlow", "wmGlowRange", "wmGlowRp", "wmShadow", "wmShadowColor", "wmShadowAlpha", "wmShadowRange"],
         rows: [
             { t: "tog", k: "wmGlow", label: "WINDOW GLOW" },
@@ -2066,7 +2066,7 @@ const WM_SECTIONS: { title: string; keys: string[]; rows: { t: "tog" | "sld" | "
         ],
     },
     {
-        title: "// ::borders",
+        title: "FRAME // BORDERS",
         keys: ["wmBorders", "wmBorderSize", "wmBorderColor"],
         rows: [
             { t: "tog", k: "wmBorders", label: "WINDOW BORDERS" },
@@ -2075,7 +2075,7 @@ const WM_SECTIONS: { title: string; keys: string[]; rows: { t: "tog" | "sld" | "
         ],
     },
     {
-        title: "// ::corners",
+        title: "FRAME // CORNERS",
         keys: ["wmCorners", "wmRounding"],
         rows: [
             { t: "sel", k: "wmCorners", label: "CORNER STYLE" },
@@ -2304,13 +2304,13 @@ type CfgKind = "tog" | "snd" | "car" | "glow"
 type CfgRow = { t: CfgKind; k: string; label: string; dep?: string; grp?: string; master?: boolean }
 
 const CFG_SECTIONS: [string, CfgRow[]][] = [
-    ["// ::desktop trays", [
+    ["SHELL // DESKTOP TRAYS", [
         { t: "tog", k: "trayControls", label: "CONTROLS TRAY" },
         { t: "tog", k: "trayInformation", label: "WEATHER / MARKETS TRAY" },
         { t: "tog", k: "traySystem", label: "CPU / RAM TRAY" },
     ]],
 
-    ["// ::animations", [
+    ["MOTION // ANIMATIONS", [
         { t: "tog", k: "anim", label: "TOGGLE ANIMATIONS", master: true },
         { t: "tog", k: "animWorkspace", label: "WORKSPACE-SWITCH ANIMATION" },
         { t: "tog", k: "animGlitch", label: "WORKSPACE GLITCH OVERLAY" },
@@ -2321,10 +2321,10 @@ const CFG_SECTIONS: [string, CfgRow[]][] = [
         { t: "tog", k: "animInteraction", label: "SECONDARY-COLOR TAKEOVER" },
     ]],
 
-    ["// ::interaction effects", [
+    ["SIGNAL // INTERACTION EFFECTS", [
         { t: "glow", k: "interactionGlow", label: "EDGE GLOW" },
     ]],
-    ["// ::sound", [
+    ["AUDIO // SOUND", [
         { t: "tog", k: "snd", label: "THEME SOUNDS & NOTIFICATIONS", master: true },
 
         { t: "tog", k: "sndNotif", label: "NOTIFICATION SOUNDS" },

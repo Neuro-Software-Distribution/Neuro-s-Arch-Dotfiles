@@ -1,6 +1,6 @@
 
-import { Window, Box, DrawingArea, EventBox, activeMonitor } from "./widget.ts"
-import { Anchor, Layer, Exclusivity } from "./widget.ts"
+import { Window, Box, DrawingArea, EventBox, compositorMonitor } from "./widget.ts"
+import { Anchor, Layer, Exclusivity, Keymode } from "./widget.ts"
 import { interval, timeout, execAsync } from "astal"
 import AstalNotifd from "gi://AstalNotifd"
 import Gdk from "gi://Gdk?version=3.0"
@@ -9,6 +9,8 @@ import { makePlane, fillQuad, strokePath, tiltText } from "./proj.ts"
 import { polygonRects } from "./input-region.ts"
 import { NEON, USER_A, onColorChange, tintPixbuf, imgTint } from "./colors.ts"
 import { sndOn, sndFile, animOn } from "./config.ts"
+import { createAttention, drawAttentionEdge } from "./attention.ts"
+import { directoryRowShape, placeDirectoryMenu } from "./signal-directory-model.ts"
 
 const Cairo = (imports as any).cairo
 const notifd = AstalNotifd.get_default()
@@ -42,9 +44,9 @@ const projQuad = (x0: number, y0: number, x1: number, y1: number): [number, numb
 const DISMISS_Q = projQuad(ICONW + 145, 4, ICONW + 275, 28)
 const FOOTER_Y = HEADER + MAXROWS * (ROWH + ROW_GAP) + 6
 const PANEL_FRAME: [number, number][] = [
-    [ICONW + 10, 0], [ICONW + W - 18, 0], [ICONW + W - 4, 14],
-    [ICONW + W - 4, FOOTER_Y + 31], [ICONW + 24, FOOTER_Y + 31],
-    [ICONW + 10, FOOTER_Y + 17],
+    [ICONW + 10, 0], [ICONW + W - 32, 0], [ICONW + W - 4, 12],
+    [ICONW + W - 4, FOOTER_Y + 19], [ICONW + W - 32, FOOTER_Y + 31],
+    [ICONW + 38, FOOTER_Y + 31], [ICONW + 10, FOOTER_Y + 19],
 ]
 const CLOSE_Q = projQuad(ICONW + 330, FOOTER_Y + 2, ICONW + 400, FOOTER_Y + 31)
 const DISMISS_FOOTER_Q = projQuad(ICONW + 230, FOOTER_Y + 2, ICONW + 290, FOOTER_Y + 31)
@@ -202,6 +204,10 @@ let area: any = null, loop: any = null, win: any = null, hudWrap: any = null
 let hoverRow = -1, dismissHover = false
 let tabHover: "msg" | "apps" | null = null, blDismissHover = false
 let trayHoverIdx = -1
+let keyboardRow = -1
+let msgAttention: ReturnType<typeof createAttention> | null = null
+let appsAttention: ReturnType<typeof createAttention> | null = null
+const trayAttention = new Map<string, ReturnType<typeof createAttention>>()
 let menuState: { item: TrayItem, nodes: MenuNode[], ax: number, ay: number, hover: number, mx?: number, my?: number, mh?: number, mw?: number, mscroll?: number, mmax?: number } | null = null
 let clickPulse = 0, rowPulse = 0, rowPulseIdx = -1
 let animProg = 0
@@ -324,24 +330,36 @@ const draw = (ctx: any) => {
         const labelA = clamp((animProg - 0.10) * 5) * pa
         const msgActive = view !== "apps", appsActive = view === "apps"
         const msgHov = tabHover === "msg", appsHov = tabHover === "apps"
-        const BCYAN: [number, number, number] = NEON.notiftitle
-
-        const tcol = (active: boolean, hov: boolean): [number, number, number] => (active || hov) ? BCYAN : NEON.overlay
+        const BCYAN: [number, number, number] = NEON.press
+        msgAttention?.set({ selected: msgActive, hovered: msgHov })
+        appsAttention?.set({ selected: appsActive, hovered: appsHov })
+        const tabEdge = (x: number, width: number, state: ReturnType<typeof createAttention> | null) => {
+            const pts = [[x, 2], [x + width - 12, 2], [x + width, 9], [x + width, 29], [x + 12, 29], [x, 22]].map(([u, v]) => plane.project(u, v))
+            drawAttentionEdge(ctx, pts, state?.value ?? 0, false, 0.45)
+        }
+        tabEdge(ICONW + 16, 112, msgAttention)
+        if (view !== "detail") tabEdge(ICONW + 138, 102, appsAttention)
+        const tcol = (active: boolean, hov: boolean): [number, number, number] => (active || hov) ? BCYAN : NEON.dock
         const mC = tcol(msgActive, msgHov), aC = tcol(appsActive, appsHov)
 
 
         tiltText(ctx, plane, ICONW + 22, 16, ENVELOPE, ICONF, 13, mC, labelA * 0.9, { bold: true, glow: 0.6 })
-        tiltText(ctx, plane, ICONW + 42, 16, "MESSAGES", RAJDHANI, 18, mC, labelA, { bold: true, glow: 0.6 })
+        tiltText(ctx, plane, ICONW + 42, 16, "INTERCOM", RAJDHANI, 16, mC, labelA, { bold: true, glow: 0.6 })
         if (view === "detail" && selectedApp) {
             tiltText(ctx, plane, ICONW + 110, 16, ">", ROBOTO_BOLD, 11, BCYAN, labelA, { glow: 0.6 })
             tiltText(ctx, plane, ICONW + 122, 16, selectedApp.slice(0, 24), ROBOTO_BOLD, 11, BCYAN, labelA, { glow: 0.6 })
         } else {
 
             tiltText(ctx, plane, ICONW + 144, 16, APPS_GLYPH, ICONF, 17, aC, labelA * 0.9, { bold: true, glow: 0.6 })
-            tiltText(ctx, plane, ICONW + 166, 16, "APPS", RAJDHANI, 18, aC, labelA, { bold: true, glow: 0.6 })
+            tiltText(ctx, plane, ICONW + 166, 16, "APPS", RAJDHANI, 16, aC, labelA, { bold: true, glow: 0.6 })
         }
 
 
+        if (view !== "detail") tiltText(ctx, plane, ICONW + 258, 16, "TAB / SWITCH", MONO, 8, NEON.dock, 0.55 * labelA)
+        if (view === "apps") {
+            tiltText(ctx, plane, ICONW + 24, 40, "// SIGNAL DIRECTORY", MONO, 8, NEON.dock, 0.62 * labelA)
+            tiltText(ctx, plane, ICONW + W - 24, 40, `${trayRows().length} REGISTERED`, MONO, 8, NEON.dock, 0.45 * labelA, { align: "r" })
+        }
         const barY = 26
         if (view === "detail" && selectedApp) {
             const msgBarEnd = ICONW + 105
@@ -371,25 +389,40 @@ const draw = (ctx: any) => {
         const gContentH = tItems.length * (ROWH + ROW_GAP)
         const gMaxOff = Math.max(0, gContentH - visibleH)
         scrollOffset = Math.min(gMaxOff, Math.max(0, scrollOffset))
+        const liveKeys = new Set(tItems.map(item => item.key))
+        for (const [key, attention] of trayAttention) if (!liveKeys.has(key)) { attention.dispose(); trayAttention.delete(key) }
         for (let i = 0; i < tItems.length; i++) {
             const t = tItems[i]
             const ma = Math.min(1, clamp((animProg - 0.25 - i * 0.05) / 0.2))
             if (ma <= 0.01) continue
             const my = HEADER + i * (ROWH + ROW_GAP) - scrollOffset
             if (my + ROWH < HEADER || my > FOOTER_Y) continue
-            const hovered = i === trayHoverIdx
-            if (hovered) {
-                const bv = 7, x0 = ICONW + 24, x1 = ICONW + W - 20, y0 = my + 1, y1 = my + ROWH - 3
-                const bub: [number, number][] = [[x0 + bv, y0], [x1, y0], [x1, y1 - bv], [x1 - bv, y1], [x0 + 10, y1], [x0 + 5, y1 + 3], [x0, y1 + 3], [x0, y0 + bv]]
-                const rp = bub.map(([u, v]) => plane.project(u, v))
-                ctx.newPath(); rp.forEach(([x, y], k) => k ? ctx.lineTo(x, y) : ctx.moveTo(x, y)); ctx.closePath()
-                ctx.setSourceRGBA(NEON.dock[0] / 255, NEON.dock[1] / 255, NEON.dock[2] / 255, 0.5 * ma); ctx.setLineWidth(1.5); ctx.stroke()
+            const hovered = i === trayHoverIdx || i === keyboardRow || menuState?.item.key === t.key
+            let attention = trayAttention.get(t.key)
+            if (!attention) { attention = createAttention(area); trayAttention.set(t.key, attention) }
+            attention.set({ hovered })
+            const x0 = ICONW + 24, x1 = ICONW + W - 20
+            const frame = directoryRowShape(x0, my + 2, x1, ROWH - 5)
+            if (hovered || attention.value > 0) {
+                projPath(ctx, frame as [number, number][])
+                ctx.setSourceRGBA(NEON.press[0] / 255, NEON.press[1] / 255, NEON.press[2] / 255, 0.07 * ma * attention.value); ctx.fill()
+                drawAttentionEdge(ctx, frame.map(([u, v]) => plane.project(u, v)), attention.value, i === keyboardRow, 0.45)
             }
-            strokePath(ctx, plane, [[ICONW + 24, my + ROWH - 1], [ICONW + W - 20, my + ROWH - 1]], GREY, 0.2 * ma, 0.5)
-            drawTrayIcon(ctx, t.pixbuf, ICONW + 42, my + ROWH / 2 - 2, 22, ma)
-            const nameCol: [number, number, number] = hovered ? NEON.dock : WHITE
-            tiltText(ctx, plane, ICONW + 66, my + 22, (t.title || t.id || "?").slice(0, 30), TITLE, 14, nameCol, ma, { bold: true })
-            tiltText(ctx, plane, ICONW + 66, my + 39, t.id.slice(0, 36), MONO, 9, GREY, 0.5 * ma)
+            strokePath(ctx, plane, [[x0, my + ROWH - 1], [x1, my + ROWH - 1]], NEON.dock, 0.22 * ma, 0.7)
+            const accent: [number, number, number] = hovered ? NEON.press : NEON.dock
+            tiltText(ctx, plane, x0 + 5, my + 21, String(i + 1).padStart(2, "0"), MONO, 9, accent, 0.72 * ma)
+            strokePath(ctx, plane, [[x0 + 27, my + 8], [x0 + 27, my + ROWH - 9]], accent, 0.38 * ma, 0.7)
+            drawTrayIcon(ctx, t.pixbuf, x0 + 45, my + ROWH / 2, 22, ma)
+            strokePath(ctx, plane, [[x0 + 62, my + 8], [x0 + 62, my + ROWH - 9]], accent, 0.30 * ma, 0.7)
+            // App-provided titles and ids can be arbitrarily long: clip them to
+            // the row so they cannot spill into the neighboring control area.
+            ctx.save(); projRect(ctx, x0 + 70, my + 3, x1 - x0 - 92, ROWH - 7); ctx.clip()
+            tiltText(ctx, plane, x0 + 70, my + 21, (t.title || t.id || "UNKNOWN").slice(0, 100), TITLE, 13, hovered ? NEON.press : WHITE, ma, { bold: true })
+            tiltText(ctx, plane, x0 + 70, my + 38, (t.id || "").slice(0, 100), MONO, 8, NEON.dock, 0.55 * ma)
+            ctx.restore()
+            if (hovered) {
+                fillQuad(ctx, plane, x1 - 12, my + 20, x1 - 9, my + 30, NEON.press, 0.9 * ma)
+            }
         }
         if (gContentH > visibleH) {
             const sbX = ICONW + W - 6, sbTop = HEADER + 4, sbH = visibleH - 8
@@ -432,7 +465,7 @@ const draw = (ctx: any) => {
             if (ma <= 0.01) continue
             const my = HEADER + yPos[idx] - scrollOffset
             if (my + fh < HEADER || my > FOOTER_Y) continue
-            const hovered = idx === hoverRow; const pulse = idx === rowPulseIdx ? rowPulse : 0
+            const hovered = idx === hoverRow || idx === keyboardRow; const pulse = idx === rowPulseIdx ? rowPulse : 0
             const FC: [number, number, number] = NEON.dock
 
             const x0 = ICONW + 24
@@ -449,7 +482,8 @@ const draw = (ctx: any) => {
                 ctx.setSourceRGBA(NEON.dock[0]/255, NEON.dock[1]/255, NEON.dock[2]/255, 0.5 * ma); ctx.setLineWidth(2); ctx.stroke()
             }
             ctx.newPath(); bp.forEach(([x, y], k) => k ? ctx.lineTo(x, y) : ctx.moveTo(x, y)); ctx.closePath()
-            ctx.setSourceRGBA(NEON.dock[0]/255, NEON.dock[1]/255, NEON.dock[2]/255, ma * (hovered ? 1 : 0.7)); ctx.setLineWidth(hovered ? 1.5 : 0.8); ctx.stroke()
+            const border = hovered ? NEON.press : NEON.dock
+            ctx.setSourceRGBA(border[0]/255, border[1]/255, border[2]/255, ma * (hovered ? 1 : 0.7)); ctx.setLineWidth(hovered ? 1.5 : 0.8); ctx.stroke()
 
 
             const ta = Math.min(1, ma * (hovered ? 1.1 : 1))
@@ -490,16 +524,16 @@ const draw = (ctx: any) => {
             if (ma <= 0.01) continue
             const my = HEADER + i * (ROWH + ROW_GAP) - scrollOffset
             if (my + ROWH < HEADER || my > FOOTER_Y) continue
-            const hovered = i === hoverRow
+            const hovered = i === hoverRow || i === keyboardRow
             if (hovered) {
                 const bv = 7; const x0 = ICONW + 24, x1 = ICONW + W - 20, y0 = my + 1, y1 = my + ROWH - 3
 const bub: [number, number][] = [[x0 + bv, y0], [x1, y0], [x1, y1 - bv], [x1 - bv, y1], [x0 + 10, y1], [x0 + 5, y1 + 3], [x0, y1 + 3], [x0, y0 + bv]]
                 const rp = bub.map(([u, v]) => plane.project(u, v))
                 ctx.newPath(); rp.forEach(([x, y], k) => k ? ctx.lineTo(x, y) : ctx.moveTo(x, y)); ctx.closePath()
-                ctx.setSourceRGBA(YELLOW[0]/255, YELLOW[1]/255, YELLOW[2]/255, 0.7 * ma); ctx.setLineWidth(1); ctx.stroke()
+                ctx.setSourceRGBA(NEON.press[0]/255, NEON.press[1]/255, NEON.press[2]/255, 0.8 * ma); ctx.setLineWidth(1); ctx.stroke()
             }
             strokePath(ctx, plane, [[ICONW + 24, my + ROWH - 1], [ICONW + W - 20, my + ROWH - 1]], GREY, 0.2 * ma, 0.5)
-            const appCol: [number, number, number] = hovered ? YELLOW : GREY
+            const appCol: [number, number, number] = hovered ? NEON.press : GREY
             const bodyCol: [number, number, number] = hovered ? GREY : GREY
             const ta = Math.min(1, ma * (hovered ? 1.1 : 1))
             tiltText(ctx, plane, ICONW + 30, my + 16, g.app, TITLE, 14, appCol, ta, { bold: true })
@@ -564,15 +598,16 @@ const drawTrayMenu = (ctx: any) => {
     if (ux < ICONW + 6) ux = ICONW + 6
 
 
-    const availBot = FOOTER_Y - 2
-    const maxH = Math.max(MENU_ITEM_H + 6, availBot - uy)
-    const mh = Math.min(fullH, maxH)
-    const mmax = Math.max(0, fullH - mh)
+    const placement = placeDirectoryMenu(uy, ROWH, fullH, HEADER, FOOTER_Y - 2)
+    uy = placement.y
+    const mh = placement.height
+    const mmax = placement.maxScroll
     let msc = menuState.mscroll || 0; if (msc > mmax) msc = mmax; if (msc < 0) msc = 0
     menuState.mx = ux; menuState.my = uy; menuState.mh = mh; menuState.mw = mw; menuState.mscroll = msc; menuState.mmax = mmax
 
-    projRect(ctx, ux, uy, mw, mh); ctx.setSourceRGBA(0.03, 0.05, 0.07, 0.98); ctx.fill()
-    projRect(ctx, ux, uy, mw, mh); ctx.setSourceRGBA(NEON.dock[0] / 255, NEON.dock[1] / 255, NEON.dock[2] / 255, 0.9); ctx.setLineWidth(1); ctx.stroke()
+    const menuFrame = directoryRowShape(ux, uy, ux + mw, mh)
+    projPath(ctx, menuFrame as [number, number][]); ctx.setSourceRGBA(NEON.notifbg[0] / 255, NEON.notifbg[1] / 255, NEON.notifbg[2] / 255, 0.98); ctx.fill()
+    strokePath(ctx, plane, menuFrame as [number, number][], NEON.dock, 0.9, 1, true)
 
     ctx.save(); projRect(ctx, ux, uy, mw, mh); ctx.clip()
     let yy = uy + 4 - msc
@@ -582,9 +617,10 @@ const drawTrayMenu = (ctx: any) => {
         if (yy + h < uy || yy > uy + mh) { yy += h; continue }
         if (n.type === "separator") { strokePath(ctx, plane, [[ux + 8, yy + 4], [ux + mw - 8, yy + 4]], NEON.dock, 0.25, 0.8); yy += h; continue }
         const hov = i === menuState.hover
-        if (hov) { projRect(ctx, ux + 2, yy, mw - 4, MENU_ITEM_H); ctx.setSourceRGBA(NEON.dock[0] / 255, NEON.dock[1] / 255, NEON.dock[2] / 255, 0.18); ctx.fill() }
-        const col: [number, number, number] = n.enabled ? (hov ? [255, 255, 255] : [210, 230, 245]) : [100, 110, 120]
-        tiltText(ctx, plane, ux + 12, yy + 16, n.label || "•", ROBOTO_BOLD, 12.5, col, 1, {})
+        if (hov) { projRect(ctx, ux + 2, yy, mw - 4, MENU_ITEM_H); ctx.setSourceRGBA(NEON.press[0] / 255, NEON.press[1] / 255, NEON.press[2] / 255, 0.12); ctx.fill() }
+        const col: [number, number, number] = n.enabled ? (hov ? NEON.press : WHITE) : GREY
+        if (n.toggle) tiltText(ctx, plane, ux + 5, yy + 16, n.checked ? "●" : "○", MONO, 9, col, 0.9, {})
+        tiltText(ctx, plane, ux + 20, yy + 16, n.label || "•", MONO, 11, col, 1, {})
         if (n.children && n.children.length) tiltText(ctx, plane, ux + mw - 15, yy + 16, "›", ROBOTO_BOLD, 12.5, col, 1, {})
         yy += h
     }
@@ -679,7 +715,7 @@ export const removeFromHistory = (id: number) => {
 }
 const switchNotifView = (v: "main" | "apps") => {
     if (v === "apps") view = "apps"; else { view = "main"; selectedApp = null }
-    hoverRow = -1; trayHoverIdx = -1; tabHover = null; blDismissHover = false; scrollOffset = 0; menuState = null
+    hoverRow = -1; trayHoverIdx = -1; keyboardRow = -1; tabHover = null; blDismissHover = false; scrollOffset = 0; menuState = null
     kick()
 }
 const openTrayMenu = (t: TrayItem, rowIdx: number) => {
@@ -697,20 +733,23 @@ export const toggleNotifHud = () => {
     if (hudVisible && view === "detail") { switchNotifView("main"); return }
     hudVisible = !hudVisible
     if (hudVisible) {
-        panelIntro = 0; animProg = 0; view = "main"; selectedApp = null; scrollOffset = 0; menuState = null
+        panelIntro = 0; animProg = 0; view = "main"; selectedApp = null; scrollOffset = 0; menuState = null; keyboardRow = -1
         try {
-            ;(win as any).gdkmonitor = activeMonitor()
+            ;(win as any).gdkmonitor = compositorMonitor()
             const S = winScale(win)
             area.set_size_request(Math.round(plane.width * S), Math.round(plane.height * S))
             if (hudWrap) { hudWrap.set_margin_top(Math.round(TOP_MARGIN * S)); hudWrap.set_margin_right(Math.round(EDGE_MARGIN * S)) }
         } catch {}
-        win.visible = true; applyInput()
+        win.visible = true; try { win.present?.() } catch {} ; applyInput()
     }
     kick(); nFire()
 }
 
 export const NotifHudWindow = () => {
     area = DrawingArea({})
+    msgAttention = createAttention(area); appsAttention = createAttention(area)
+    area.connect("unmap", () => { msgAttention?.reset(); appsAttention?.reset(); for (const state of trayAttention.values()) state.reset() })
+    area.connect("destroy", () => { msgAttention?.dispose(); appsAttention?.dispose(); for (const state of trayAttention.values()) state.dispose(); trayAttention.clear(); msgAttention = appsAttention = null })
     area.set_size_request(Math.round(plane.width * SCALE), Math.round(plane.height * SCALE))
     onColorChange(() => area.queue_draw())
     area.connect("draw", (_w, ctx) => { ctx.scale(winScale(win), winScale(win)); draw(ctx); return false })
@@ -734,7 +773,7 @@ export const NotifHudWindow = () => {
                 const fh = Math.max(36, 18 + lines * 22 + 10)
                 totalH += fh + ROW_GAP
             }
-        } else { totalH = getGroups().length * (ROWH + ROW_GAP) }
+        } else { totalH = (view === "apps" ? trayRows().length : getGroups().length) * (ROWH + ROW_GAP) }
         const visibleH = MAXROWS * (ROWH + ROW_GAP)
         const maxOff = Math.max(0, totalH - visibleH)
         const sbX = ICONW + W - 6; const sbTop = HEADER + 4; const sbH = visibleH - 8
@@ -750,6 +789,7 @@ export const NotifHudWindow = () => {
     }
 
     const updateHover = (x: number, y: number) => {
+        if (keyboardRow !== -1) { keyboardRow = -1; kick() }
         if (menuState) { const mi = menuHit(x, y); const h = mi >= 0 ? mi : -1; if (h !== menuState.hover) { menuState.hover = h; kick() }; return }
         const nTab: "msg" | "apps" | null = (view !== "detail" && pip(x, y, APPS_TAB_Q)) ? "apps" : (pip(x, y, MSG_TAB_Q) ? "msg" : null)
         const bl = view !== "apps" && getGroups().length > 0 && pip(x, y, DISMISS_BL_Q)
@@ -774,6 +814,7 @@ export const NotifHudWindow = () => {
             const mi = menuHit(x, y)
             if (mi >= 0) {
                 const node = menuState.nodes[mi]
+                if (!node.enabled) { kick(); return false }
                 if (node.children && node.children.length) { menuState = { ...menuState, nodes: node.children.filter(c => c.visible), ax: menuState.mx!, ay: menuState.my!, hover: -1 } }
                 else { trayMenuClick(menuState.item, node.id); menuState = null }
             } else menuState = null
@@ -815,8 +856,88 @@ export const NotifHudWindow = () => {
     win = Window({
         name: "notifhud", className: "aug notifhud",
         anchor: Anchor.TOP | Anchor.RIGHT, layer: Layer.OVERLAY, exclusivity: Exclusivity.IGNORE,
-        visible: false,
+        keymode: Keymode.EXCLUSIVE, visible: false,
         child: wrap,
+    })
+    win.connect("key-press-event", (_w, e) => {
+        if (!hudVisible) return false
+        let key = 0, state = 0
+        try { key = e.get_keyval?.()[1] ?? e.keyval; state = e.get_state?.()[1] ?? e.state ?? 0 } catch { key = e.keyval }
+        if (key === Gdk.KEY_Escape) {
+            if (menuState) { menuState = null; kick() }
+            else if (view === "detail") switchNotifView("main")
+            else toggleNotifHud()
+            return true
+        }
+        if (menuState) {
+            if (key === Gdk.KEY_Up || key === Gdk.KEY_Down) {
+                const direction = key === Gdk.KEY_Down ? 1 : -1
+                let index = menuState.hover
+                if (index < 0) index = direction > 0 ? -1 : 0
+                for (let attempts = 0; attempts < menuState.nodes.length; attempts++) {
+                    index = (index + direction + menuState.nodes.length) % menuState.nodes.length
+                    const node = menuState.nodes[index]
+                    if (node.type !== "separator" && node.enabled) { menuState.hover = index; break }
+                }
+                // Keep the keyboard-selected menu item within the clipped menu.
+                let offset = 4
+                for (let i = 0; i < menuState.hover; i++) offset += menuState.nodes[i].type === "separator" ? MENU_SEP_H : MENU_ITEM_H
+                const scroll = menuState.mscroll || 0, height = menuState.mh || MENU_ITEM_H
+                if (offset < scroll) menuState.mscroll = offset
+                else if (offset + MENU_ITEM_H > scroll + height) menuState.mscroll = Math.min(menuState.mmax || 0, offset + MENU_ITEM_H - height)
+                kick(); return true
+            }
+            if (key === Gdk.KEY_Return || key === Gdk.KEY_KP_Enter || key === Gdk.KEY_Right) {
+                const node = menuState.nodes[menuState.hover]
+                if (node && node.enabled && node.type !== "separator") {
+                    if (node.children?.length) menuState = { ...menuState, nodes: node.children.filter(c => c.visible), ax: menuState.mx!, ay: menuState.my!, hover: -1, mscroll: 0 }
+                    else { trayMenuClick(menuState.item, node.id); menuState = null }
+                    kick()
+                }
+                return true
+            }
+            return true
+        }
+        if (key === Gdk.KEY_Tab || key === Gdk.KEY_Left || key === Gdk.KEY_Right) {
+            switchNotifView(view === "apps" ? "main" : "apps"); return true
+        }
+        if (key === Gdk.KEY_Up || key === Gdk.KEY_Down) {
+            const count = view === "apps" ? trayRows().length : rowItems().length
+            if (count) {
+                const direction = key === Gdk.KEY_Down ? 1 : -1
+                keyboardRow = keyboardRow < 0 ? (direction > 0 ? 0 : count - 1) : Math.max(0, Math.min(count - 1, keyboardRow + direction))
+                const visible = MAXROWS * (ROWH + ROW_GAP)
+                let y = keyboardRow * (ROWH + ROW_GAP), height = ROWH
+                if (view === "detail") {
+                    const messages = rowItems()
+                    const rowHeight = m => {
+                        const body = m.body || "//", width = Math.min(W - 70, Math.max(117, 97 + Math.min(body.length * 4, 286)))
+                        const chars = Math.max(4, Math.floor((width - 12) / 8))
+                        return Math.max(36, 28 + Math.max(1, Math.ceil(body.length / chars)) * 22)
+                    }
+                    y = 0
+                    for (let i = messages.length - 1; i > keyboardRow; i--) y += rowHeight(messages[i]) + ROW_GAP
+                    height = rowHeight(messages[keyboardRow])
+                }
+                if (y < scrollOffset) scrollOffset = y
+                else if (y + height > scrollOffset + visible) scrollOffset = y + height - visible
+                kick()
+            }
+            return true
+        }
+        if (view === "apps" && (key === Gdk.KEY_Menu || (key === Gdk.KEY_F10 && (state & Gdk.ModifierType.SHIFT_MASK)))) {
+            const item = trayRows()[keyboardRow]
+            if (item) openTrayMenu(item, keyboardRow)
+            return true
+        }
+        if (key === Gdk.KEY_Return || key === Gdk.KEY_KP_Enter) {
+            const index = keyboardRow
+            if (view === "apps") { const item = trayRows()[index]; if (item) trayActivate(item) }
+            else if (view === "detail") { const item = rowItems()[index]; if (item) activate(item) }
+            else { const group = getGroups()[index]; if (group) { selectedApp = group.app; view = "detail"; animProg = 0; scrollOffset = 0; keyboardRow = -1; kick() } }
+            return true
+        }
+        return true
     })
     win.connect("realize", applyInput); win.connect("map", applyInput); area.connect("size-allocate", applyInput); timeout(120, applyInput)
     try {

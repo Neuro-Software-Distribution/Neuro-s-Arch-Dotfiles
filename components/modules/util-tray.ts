@@ -1,4 +1,4 @@
-import { Box, Button, DrawingArea, EventBox, Revealer, activeMonitor } from "./widget.ts"
+import { Box, Button, DrawingArea, EventBox, Revealer, compositorMonitor } from "./widget.ts"
 import Gtk from "gi://Gtk?version=3.0"
 import Gdk from "gi://Gdk?version=3.0"
 import GLib from "gi://GLib"
@@ -24,19 +24,20 @@ export const createUtilTray = (options: TrayOptions) => {
     const trays = new Map<any, { toggle: () => boolean }>()
     const toggle = (): boolean => {
         if (!cfgBool(options.visibilityKey)) return false
-        const tray = trays.get(activeMonitor()) || trays.values().next().value
+        const tray = trays.get(compositorMonitor()) || trays.values().next().value
         return tray?.toggle() ?? false
     }
     const create = (mon: any) => {
         let expanded = false
         let hovered = false
         let tabTick = 0
+        let leaveTimer = 0
         let content: any = null
         const scale = scaleOf(mon)
         const rightEdge = options.edge === "right"
         const topEdge = options.edge === "top"
-        const peekHeight = Math.max(5, Math.round(6 * scale))
-        const fullHeight = Math.max(peekHeight, Math.round(44 * scale))
+        const peekHeight = Math.max(7, Math.round(10 * scale))
+        const fullHeight = Math.max(peekHeight + 1, Math.round(50 * scale))
         const width = Math.round((options.width || 204) * scale)
         const faceWidth = rightEdge ? fullHeight : width
         const faceHeight = rightEdge ? width : fullHeight
@@ -207,7 +208,11 @@ export const createUtilTray = (options: TrayOptions) => {
             root._onHudInputChanged?.()
         })
         root.add_events(Gdk.EventMask.ENTER_NOTIFY_MASK | Gdk.EventMask.LEAVE_NOTIFY_MASK)
+        const cancelLeave = () => {
+            if (leaveTimer) { GLib.source_remove(leaveTimer); leaveTimer = 0 }
+        }
         root.connect("enter-notify-event", (_w, event) => {
+            cancelLeave()
             if (event.detail !== Gdk.NotifyType.INFERIOR && !hovered) {
                 hovered = true; updateTab()
             }
@@ -215,12 +220,24 @@ export const createUtilTray = (options: TrayOptions) => {
         })
         root.connect("leave-notify-event", (_w, event) => {
             // Moving between the tab and its controls is still inside the tray.
-            if (event.detail !== Gdk.NotifyType.INFERIOR && hovered) {
-                hovered = false; updateTab()
+            if (event.detail !== Gdk.NotifyType.INFERIOR && hovered && !leaveTimer) {
+                // Input-shape and layer updates can briefly generate a leave/enter
+                // pair while the pointer is still on the moving tray.
+                leaveTimer = GLib.timeout_add(GLib.PRIORITY_DEFAULT, 90, () => {
+                    leaveTimer = 0; hovered = false; updateTab()
+                    return GLib.SOURCE_REMOVE
+                })
             }
             return false
         })
-        root.connect("unmap", () => { hovered = false; setExpanded(false); updateTab(false); attention.reset() })
+        root.connect("unmap", () => {
+            cancelLeave(); hovered = false
+            // gtk-layer-shell remaps a still-visible window when its layer changes.
+            // Preserve its open state; actual hide/removal must still collapse it.
+            const top = root.get_toplevel?.()
+            if (!top || !top.get_visible?.()) setExpanded(false)
+            updateTab(false); attention.reset()
+        })
         const motion = () => {
             body.transition_duration = animOn("animModal") ? 180 : 0
             updateTab(false)
@@ -231,7 +248,7 @@ export const createUtilTray = (options: TrayOptions) => {
         const controller = { toggle }
         trays.set(mon, controller)
         root.connect("destroy", () => {
-            stopTick(); attention.dispose()
+            cancelLeave(); stopTick(); attention.dispose()
             root._onHudInputChanged = null
             unsubscribe()
             offConfig()

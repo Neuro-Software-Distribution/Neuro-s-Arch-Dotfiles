@@ -10,6 +10,7 @@ test('tray peeks, reveals its tab on hover, and opens widgets only on click or h
     const informationWidgets = [], systemWidgets = []
     const docks = [], listeners = new Set(), configListeners = new Set(), ticks = new Map()
     let frameTime = 1_000_000, nextTick = 1, allocations = 0, inputChanges = 0
+    const timers = new Map(); let nextTimer = 1
     const widget = (props) => ({
         children: [], visible: true, signals: {}, child_revealed: false, ...props,
         add(child) { this.children.push(child) },
@@ -24,10 +25,12 @@ test('tray peeks, reveals its tab on hover, and opens widgets only on click or h
     })
     const context = vm.createContext({
         Box: widget, Button: widget, EventBox: widget, Revealer: widget, DrawingArea: widget,
-        activeMonitor: () => active,
+        compositorMonitor: () => active,
         Gtk: { Align: { START: 1, END: 2, CENTER: 3 }, RevealerTransitionType: { SLIDE_UP: 1, SLIDE_LEFT: 2, SLIDE_DOWN: 3 } },
         Gdk: { EventMask: { ENTER_NOTIFY_MASK: 1, LEAVE_NOTIFY_MASK: 2 }, NotifyType: { INFERIOR: 2 } },
-        GLib: { get_monotonic_time: () => frameTime },
+        GLib: { get_monotonic_time: () => frameTime, PRIORITY_DEFAULT: 0, SOURCE_REMOVE: false,
+            timeout_add: (_priority, _ms, cb) => { const id = nextTimer++; timers.set(id, cb); return id },
+            source_remove: id => timers.delete(id) },
         Toggles: (mon, notifications) => { docks.push({ mon, notifications }); return widget({}) },
         HorizDock: () => widget({}),
         WeatherPanel: mon => { informationWidgets.push(["weather", mon]); return widget({}) },
@@ -52,13 +55,17 @@ test('tray peeks, reveals its tab on hover, and opens widgets only on click or h
     const leave = detail => left.signals['leave-notify-event'](left, { detail })
     const face = tab.child
     const frame = ms => {
-        frameTime += ms * 1000
+        if (ms >= 90 && timers.size) {
+            frameTime += 90_000
+            for (const [id, cb] of [...timers]) { timers.delete(id); cb() }
+            frameTime += (ms - 90) * 1000
+        } else frameTime += ms * 1000
         for (const [id, cb] of [...ticks]) if (!cb(null, { get_frame_time: () => frameTime })) ticks.delete(id)
     }
-    const settle = () => { frame(200); assert.equal(ticks.size, 0, 'animations finish by elapsed time') }
-    const peeking = area => Math.min(...area._hudInputRects().map(r => r.y)) === 38
+    const settle = () => { frame(300); assert.equal(ticks.size, 0, 'animations finish by elapsed time') }
+    const peeking = area => Math.min(...area._hudInputRects().map(r => r.y)) === 40
     assert.equal(docks.length, 0)
-    assert.equal(face.heightRequest, 44, 'tab reserves a fixed canvas')
+    assert.equal(face.heightRequest, 50, 'tab reserves a fixed canvas')
     assert.ok(peeking(face))
     assert.equal(tab.tooltipText, undefined)
     tab.has_focus = true; tab.signals['notify::has-focus'](); settle()
@@ -73,14 +80,17 @@ test('tray peeks, reveals its tab on hover, and opens widgets only on click or h
     assert.ok(ticks.has(firstTick), 'duplicate enter does not restart the animation')
     assert.equal(inputChanges, 1, 'input geometry stays fixed during motion')
     settle()
-    assert.equal(face.heightRequest, 44)
+    assert.equal(face.heightRequest, 50)
     assert.equal(docks.length, 0, 'hover must not construct widgets')
     assert.equal(body.reveal_child, undefined)
     leave(2)
     assert.equal(ticks.size, 0, 'child crossings do not retract the tab')
+    leave(0); enter(0); frame(200)
+    assert.equal(timers.size, 0, 'transient leave/enter pairs do not retract the tab')
+    assert.equal(peeking(face), false)
     leave(0)
     enter(0); settle()
-    assert.equal(face.heightRequest, 44, 'returning cancels retraction')
+    assert.equal(face.heightRequest, 50, 'returning cancels retraction')
     leave(0); settle()
     assert.ok(peeking(face))
     assert.equal(allocations, 0, 'hover never requests a layout resize')
@@ -92,7 +102,7 @@ test('tray peeks, reveals its tab on hover, and opens widgets only on click or h
     assert.equal(docks[0].mon, monitors[0])
     leave(0); settle()
     assert.equal(body.reveal_child, true, 'clicked-open widgets stay open on pointer exit')
-    assert.equal(face.heightRequest, 44)
+    assert.equal(face.heightRequest, 50)
     body.child_revealed = true
     tab.onClicked(); settle()
     assert.equal(body.reveal_child, false)
@@ -109,7 +119,7 @@ test('tray peeks, reveals its tab on hover, and opens widgets only on click or h
     for (const cb of configListeners) cb()
     assert.equal(body.transition_duration, 0)
     enter(0)
-    assert.equal(face.heightRequest, 44, 'reduced motion reveals the tab immediately')
+    assert.equal(face.heightRequest, 50, 'reduced motion reveals the tab immediately')
     assert.equal(ticks.size, 0)
     assert.equal(peeking(face), false)
     leave(0); settle()
@@ -117,6 +127,7 @@ test('tray peeks, reveals its tab on hover, and opens widgets only on click or h
     active = monitors[1]
     assert.equal(toggleControlsTray(), true)
     assert.equal(body.reveal_child, false, 'hotkey affects only the active monitor')
+    left.get_toplevel = () => ({ get_visible: () => true })
     left.signals.unmap()
     assert.ok(peeking(face))
     animated = true
@@ -134,9 +145,9 @@ test('tray peeks, reveals its tab on hover, and opens widgets only on click or h
     assert.equal(infoTab.valign, 3, 'side handle stays vertically centered')
     assert.equal(info.child.vertical, false, 'side tray expands horizontally')
     assert.equal(infoBody.transitionType, 2)
-    assert.equal(infoTab.child.widthRequest, 44)
+    assert.equal(infoTab.child.widthRequest, 50)
     assert.equal(infoTab.child.heightRequest, 260)
-    assert.ok(infoTab.child._hudInputRects().every(r => r.x >= 38), 'side peek sits at the right edge')
+    assert.ok(infoTab.child._hudInputRects().every(r => r.x >= 40), 'side peek sits at the right edge')
     info.signals['enter-notify-event'](info, { detail: 0 })
     assert.equal(informationWidgets.length, 0, 'weather and markets also stay lazy on hover')
     assert.equal(toggleInformationTray(), true)
@@ -153,7 +164,7 @@ test('tray peeks, reveals its tab on hover, and opens widgets only on click or h
     const [sysTab, sysBody] = systemRight.child.children
     assert.equal(sysBody.transitionType, 3, 'top tray opens downward below its handle')
     assert.equal(sysTab.valign, 1)
-    assert.ok(sysTab.child._hudInputRects().every(r => r.y >= 0 && r.y + r.height <= 6), 'peek touches top edge')
+    assert.ok(sysTab.child._hudInputRects().every(r => r.y >= 0 && r.y + r.height <= 10), 'peek touches top edge')
     systemRight.signals['enter-notify-event'](systemRight, { detail: 0 }); settle()
     assert.equal(systemWidgets.length, 0, 'top hover does not create or poll system widgets')
     assert.equal(toggleSystemTray(), true); settle()
@@ -161,8 +172,11 @@ test('tray peeks, reveals its tab on hover, and opens widgets only on click or h
     assert.equal(systemLeft.child.children[1].reveal_child, undefined)
     systemRight.signals['leave-notify-event'](systemRight, { detail: 0 }); settle()
     assert.equal(sysBody.reveal_child, true, 'system tray stays open on pointer exit')
+    systemRight.get_toplevel = () => ({ get_visible: () => true })
+    systemRight.signals.unmap()
+    assert.equal(sysBody.reveal_child, true, 'a layer remap preserves the open tray')
     assert.equal(toggleSystemTray(), false); settle()
-    assert.ok(sysTab.child._hudInputRects().every(r => r.y + r.height <= 6))
+    assert.ok(sysTab.child._hudInputRects().every(r => r.y + r.height <= 10))
     systemLeft.signals.destroy(); systemRight.signals.destroy()
     assert.equal(toggleSystemTray(), false)
     right.signals.destroy()
