@@ -125,6 +125,7 @@ const itemPath = (ctx, bx, by, bw, bh) => {
 }
 
 const drawRow = (ctx, entry, x, ry, num, A, focused) => {
+ if (wheelCfg.appIndex) { drawIndexRow(ctx, entry, x, ry, num, A, focused); return }
  const app = entry
  const h = ROW_H - 8
  const nsz = 26, nx = x, ny = ry + (h - nsz) / 2
@@ -167,6 +168,39 @@ const drawRow = (ctx, entry, x, ry, num, A, focused) => {
 
 
  if (entry.glyph) { ctx.selectFontFace(ICONF, 0, 0); ctx.setFontSize(22); const gw = ctx.textExtents(entry.glyph).width; ctx.setSourceRGBA(USER.wheelfg[0], USER.wheelfg[1], USER.wheelfg[2], 0.92 * A * gl); ctx.moveTo(bx + bw - 34 - gw / 2, by + h / 2 + 8); ctx.showText(entry.glyph) }
+}
+
+// The application index keeps the shared wheel's navigation and hit regions,
+// but has its own quieter frame and a clear secondary-color selection.
+const drawIndexRow = (ctx, entry, x, ry, num, A, focused) => {
+ const h = ROW_H - 8, nsz = 26, nx = x, ny = ry + (h - nsz) / 2
+ const bx = x + nsz + 11, bw = ROW_W - nsz - 11
+ const col = focused ? USER.press : USER.wheelfg
+ ctx.setSourceRGBA(USER.wheelbg[0], USER.wheelbg[1], USER.wheelbg[2], 0.65 * A * USER_A.wheelbg)
+ ctx.rectangle(nx, ny, nsz, nsz); ctx.fill()
+ ctx.setSourceRGBA(col[0], col[1], col[2], A * (focused ? 1 : 0.72))
+ ctx.setLineWidth(focused ? 2 : 1); ctx.rectangle(nx, ny, nsz, nsz); ctx.stroke()
+ const nm = num <= 9 ? String(num) : (num === 10 ? "0" : "")
+ if (nm) {
+     ctx.selectFontFace(MONO, 0, 1); ctx.setFontSize(14)
+     ctx.moveTo(nx + nsz / 2 - ctx.textExtents(nm).width / 2, ny + nsz / 2 + 5); ctx.showText(nm)
+ }
+ const path = () => {
+     const cut = 8
+     ctx.newPath(); ctx.moveTo(bx + cut, ry); ctx.lineTo(bx + bw - cut, ry)
+     ctx.lineTo(bx + bw, ry + cut); ctx.lineTo(bx + bw, ry + h)
+     ctx.lineTo(bx + cut, ry + h); ctx.lineTo(bx, ry + h - cut)
+     ctx.lineTo(bx, ry); ctx.closePath()
+ }
+ path()
+ ctx.setSourceRGBA(focused ? col[0] * 0.15 : USER.wheelbg[0], focused ? col[1] * 0.15 : USER.wheelbg[1], focused ? col[2] * 0.15 : USER.wheelbg[2], (focused ? 0.88 : 0.55 * USER_A.wheelbg) * A)
+ ctx.fillPreserve(); ctx.setSourceRGBA(col[0], col[1], col[2], (focused ? 1 : 0.7) * A)
+ ctx.setLineWidth(focused ? 2 : 1); ctx.stroke()
+ // The inset stripe makes keyboard selection visible even with glow disabled.
+ if (focused) { ctx.setSourceRGBA(col[0], col[1], col[2], A); ctx.rectangle(bx + 2, ry + 7, 3, h - 14); ctx.fill() }
+ ctx.selectFontFace(TITLE, 0, 1); ctx.setFontSize(15)
+ ctx.setSourceRGBA(1, 1, 1, (focused ? 1 : 0.87) * A)
+ ctx.moveTo(bx + 18, ry + h / 2 + 5); ctx.showText(truncate(entry.label, 30))
 }
 
 const drawSearchGlitch = (ctx, top, bandH) => {
@@ -213,7 +247,8 @@ const draw = (ctx) => {
  }
  if (e >= 0.998) { drawContent(ctx); return }
  const gt = bandTop(), gy1 = gt + VISIBLE * ROW_H + 44
- ctx.save(); ctx.rectangle(LIST_X - 100, gt - 54, ROW_W + 240, gy1 - (gt - 54)); ctx.clip()
+ const clipTop = gt - (wheelCfg.appIndex ? 105 : 54)
+ ctx.save(); ctx.rectangle(LIST_X - 100, clipTop, ROW_W + 240, gy1 - clipTop); ctx.clip()
  ctx.pushGroup()
  drawContent(ctx)
  ctx.popGroupToSource()
@@ -229,6 +264,30 @@ const drawContent = (ctx) => {
  const n = filtered.length
  const top = bandTop(), cy = centerY(), bandH = VISIBLE * ROW_H
 
+ if (wheelCfg.appIndex) {
+     const frameX = LIST_X - 30, frameTop = top - 99, frameBottom = top + bandH + 42
+     ctx.setSourceRGBA(USER.wheelfg[0], USER.wheelfg[1], USER.wheelfg[2], 0.55)
+     ctx.setLineWidth(1); ctx.newPath()
+     ctx.moveTo(LIST_X + ROW_W - 65, frameTop + 22)
+     ctx.lineTo(LIST_X + ROW_W - 85, frameTop + 2)
+     ctx.lineTo(frameX + 12, frameTop + 2); ctx.lineTo(frameX, frameTop + 14)
+     ctx.lineTo(frameX, frameBottom - 20); ctx.lineTo(frameX + 20, frameBottom)
+     ctx.lineTo(LIST_X + ROW_W + 30, frameBottom); ctx.stroke()
+     ctx.selectFontFace(MONO, 0, 1); ctx.setFontSize(10)
+     ctx.setSourceRGBA(USER.press[0], USER.press[1], USER.press[2], 0.9)
+     ctx.moveTo(LIST_X, top - 78); ctx.showText("// NEUROS SUPER+TAB")
+     ctx.selectFontFace(TITLE, 0, 1); ctx.setFontSize(20)
+     ctx.setSourceRGBA(USER.wheelfg[0], USER.wheelfg[1], USER.wheelfg[2], 0.96)
+     ctx.moveTo(LIST_X, top - 52); ctx.showText("APPLICATIONS // INDEX")
+     ctx.selectFontFace(MONO, 0, 1); ctx.setFontSize(13)
+     const shown = query.toUpperCase()
+     ctx.setSourceRGBA(USER.press[0], USER.press[1], USER.press[2], 0.95)
+     ctx.moveTo(LIST_X + 2, top - 23); ctx.showText("›")
+     ctx.setSourceRGBA(USER.wheelfg[0], USER.wheelfg[1], USER.wheelfg[2], query ? 0.95 : 0.55)
+     ctx.moveTo(LIST_X + 22, top - 23); ctx.showText(query ? truncate(shown, 38) + "_" : "SEARCH APPLICATIONS")
+     ctx.setSourceRGBA(USER.wheelfg[0], USER.wheelfg[1], USER.wheelfg[2], 0.5)
+     ctx.setLineWidth(1); ctx.newPath(); ctx.moveTo(LIST_X, top - 9); ctx.lineTo(LIST_X + ROW_W, top - 9); ctx.stroke()
+ } else {
  ctx.selectFontFace(MONO, 0, 1); ctx.setFontSize(11); ctx.setSourceRGBA(USER.press[0], USER.press[1], USER.press[2], 0.55); ctx.moveTo(LIST_X, top - 46); ctx.showText(wheelCfg.subtitle)
  ctx.selectFontFace(TITLE, 0, 1); ctx.setFontSize(22)
  const titleW = ctx.textExtents(wheelCfg.title).width
@@ -241,6 +300,7 @@ const drawContent = (ctx) => {
      ctx.setSourceRGBA(USER.wheelfg[0], USER.wheelfg[1], USER.wheelfg[2], query ? 0.95 : 0.4); ctx.moveTo(LIST_X + titleW + 24, top - 16); ctx.showText("› " + (query ? shown + cur : wheelCfg.masked ? "PASSWORD…" : "SEARCH…"))
  }
  ctx.setSourceRGBA(USER.wheelfg[0], USER.wheelfg[1], USER.wheelfg[2], 0.4); ctx.setLineWidth(1); ctx.newPath(); ctx.moveTo(LIST_X, top - 8); ctx.lineTo(LIST_X + ROW_W, top - 8); ctx.stroke()
+ }
 
  if (n === 0) {
      ctx.selectFontFace(TITLE, 0, 1); ctx.setFontSize(18); ctx.setSourceRGBA(USER.press[0], USER.press[1], USER.press[2], 0.85)
@@ -363,7 +423,7 @@ export const openAppsMenu = () => {
  if (!menuWin) return
  if (active) { closeWheel(); return }
  appInfoCache = null
- openWheel({ title: "APPS", subtitle: "// CYBERDECK.OS — RUNNING", footer: FOOTER_APPS, searchable: true, onActivate: launchApp, onSecondary: null, onReset: null, emptyText: "// NO APPS" }, buildAppEntries())
+ openWheel({ appIndex: true, title: "APPS", subtitle: "// CYBERDECK.OS — RUNNING", footer: FOOTER_APPS, searchable: true, onActivate: launchApp, onSecondary: null, onReset: null, emptyText: "// NO APPS" }, buildAppEntries())
 }
 
 export const AppsMenuWindow = () => {
