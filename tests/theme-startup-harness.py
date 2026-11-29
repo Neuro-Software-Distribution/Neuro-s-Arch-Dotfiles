@@ -12,6 +12,31 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 class ThemeStartup(unittest.TestCase):
+    @unittest.skipUnless(shutil.which('lua'), 'Lua interpreter required')
+    def test_theme_starts_shell_only_after_hyprland_start(self):
+        lua = r"""
+local events, spawned = {}, {}
+hl = {on = function(name, cb) events[name] = cb end,
+      exec_cmd = function(cmd) table.insert(spawned, cmd) end}
+local source = assert(io.open(arg[1])):read('*a')
+local prefix = assert(source:match('^(.-)local user_dir'))
+assert(load(prefix))()
+local function shell_count()
+    local n = 0
+    for _, cmd in ipairs(spawned) do
+        if cmd:match('/scripts/launch%-theme$') then n = n + 1 end
+    end
+    return n
+end
+assert(shell_count() == 0, 'shell started before compositor')
+assert(events['hyprland.start'], 'missing compositor start handler')
+events['hyprland.start']()
+assert(shell_count() == 1, 'shell did not start on compositor event')
+"""
+        result = subprocess.run(['lua', '-', str(ROOT / 'theme.lua')], input=lua,
+                                capture_output=True, text=True, timeout=10)
+        self.assertEqual(result.returncode, 0, result.stderr)
+
     def test_supervisor_runs_ags_shell_wrapper(self):
         self.run_supervisor(False)
 

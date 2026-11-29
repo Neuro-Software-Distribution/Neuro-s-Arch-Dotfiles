@@ -1,141 +1,90 @@
 # Neuro's Arch Dotfiles
-> _Version: β_
+> _Version: β_ (the checkout currently says `2.46`)
 
 > Lowkey I wanna call it _NeurOS_ OwO
 
+### A Hyprland netrunner rice built with AGS / Astal
 
-### **A Hyprland *netrunner* rice with built on AGS v3 / Astal**
-
-
-## NeurOS integration status
-
-This repository is the source for the NeurOS desktop. The sibling
-[NeurOS-Packages desktop documentation](../NeurOS-Packages/docs/DESKTOP.md)
-describes the packaged interface/session, update workflow and redistribution
-limits. The development ISO includes these packages, but a complete installation
-and graphical desktop validation have not yet been recorded. The November 25
-image reached SDDM in QEMU but then displayed a black screen; investigate session
-and display logs before assuming the packaged desktop is usable. The beta
-checklist is in [NeurOS-ISO](../NeurOS-ISO/docs/BETA.md).
-
-## Table of Contents
-
-- [HERE](#table-of-contents)
-- [Original Author](#support-the-original-author)
-- [**Check before going further**](#note)
-- [Shit todo](#shit-to-do-list)
-
-### Note 
-
-- If the sections down below is explaining something kindly it is the original dev and if some feral goblin cussing and telling you why that's gonna be perfect... that's probably me...
-
-> I didn't touch most of the readme yet because I did not touch the code and removing the original version before fucking with files feels wrong UnU
-
-> Fuck...this gonna require soooo much documentation afterwards...
-
-
-### Shit to-do list
-
-> Shit to do overveiw:
-> Most of the widgets will be simplified without loosing their soul/inspiration,
-> Game HUD view will be removed mostly
-> I'll be making the sound effects on guitar myself lol (current CDPR in-game sound effects are copy-righted)
-> Redesign for widget full-views (except radioport that shit is perfect as it is)
-> CRT/VHS GLSL shader add for retro-futuristic ambiance (togglable)
-
-- [ ] Changing some sound effect
-
-- [ ] UI tweaks
-
-- [X] Optional NSD™ color themes
-
-- [X] Toggleable CRT/VHS desktop shader
-
-- [ ] unskippable scope-creeep driven development
-
-- [ ] Fish is cool but I might return to bash as the default shell
-
-- [X] Cool retro-term support won't be here kitty is the default term emulator (**Removed the other terminal supports**)
-
-- [ ] There is a 'cyberspace' online terminal webkit GUI here but I haven't investigate it yet and wasn't working...so might ditch it as well
-
-- [ ] A scratchpad 
-
-
-### About each component
-
-The **secondary-color takeover prototype** is active on utility tray tabs, the
-CPU/RAM panel, and standard glass dialog borders (including markets, the full
-forecast, and network/Bluetooth panels). Hover advances the secondary accent
-around the frame; keyboard focus adds a thicker edge and inset corner marker.
-Expanded tray tabs retain their secondary accent. In Theme Settings → Animations,
-**SECONDARY-COLOR TAKEOVER** controls motion and **EDGE GLOW** offers Off, Low,
-Normal, and Strong. Disabling motion preserves the final focus/hover state.
-Legacy HUD frames, inner canvas controls, and external application borders still
-await migration.
-
-> Those are the original versions that I'll keeop 'till I fuck with them
-
-- **Corner widgets** -> Renders the same UI style of the game UI shortcuts like Radio, Vehicle, Phone, Cyberware item etc
-  -  Radio shortcut as Music Player (Toggleable by clicking, or SUPER + SHIFT + O)
-  -  System controls for rest of shortcuts like Brightness, Volume, Microphone, Wifi, Bluetooth, Record Screen
-  - App tray/Notification center recreated on V's contacts HUD.
-    -> the MESSAGES will show the last notifications and their respective apps
-    -> the APPS Tray is shows the tray for active apps along with custom tilted context menus
-
-    
-- **Weather / markets tray** -> A right-center tray containing the compact forecast and market feed.
-  - Hover over the edge strip to reveal its tab; click it or use `SUPER + ALT + W` to open or close the widgets.
-  - Weather shows the saved city's current conditions and seven-day forecast. Click to open the full forecast; right-click to change the city. The clock/date remains with weather; right-click the clock to open time settings.
-  - Markets retain stocks, crypto, news and sparklines. Double-click to open the full market view.
-  - The map and dedicated network-status/speed indicator have been removed. Wi-Fi controls remain in the controls tray.
-    
-- **Weapon/Item** -> The bottom-right hud that shows weapon/ammo in-game
-  -  Shows App Launcher, with a custom icon gathered from the design concepts of Cyberpunk 2077
-  -  App Launcher shows a custom launcher that mimicks the Kiroshi Scanner, with audio and animations and the same shape of the 'quickhacks' frames.
-
-- **Package / update notices** -> Dark, angular console cards that follow the desktop palette.
-  - Show package installation confirmations, repository + AUR update counts, and environment releases.
-  - Display your configured review and dismiss shortcuts, with a brief animation that respects reduced motion. Notices remain click-through.
-
-  
-- **Screen Recording** -> Starts recording the active screen, and with the same HUD components from in-game when acessing cameras from quickhacks (Toggleable by SUPER+SHIFT+R)
-
-- **Music player** -> Opens/Closes the Media Player, designed pixel-perfect exact as the RADIOPORT in the game. (Toggleable by SUPER+SHIFT+O)
-  
-- **Quickshell lockscreen** -> ANimated loginscreen with qs.
- 
-- **Terminal** -> Kitty, with colors that follow the desktop palette and an optional fish shell with a SAMURAI banner.
+> Cyberpunk-inspired desktop shit with neons for NeurOS
 
 ---
 
+## Table of Contents
+
+- [What the fuck is this?](#what-the-fuck-is-this)
+- [The desktop thingies](#the-desktop-thingies)
+- [Shit to do](#shit-to-do)
+- [Requirements](#requirements)
+- [Install](#install)
+- [Updating](#updating)
+- [Keybinds](#keybinds)
+- [Layout](#layout)
+- [Credits](#credits)
+- [Support the Original Author](#support-the-original-author)
+
+---
+
+## What the fuck is this?
+
+NeurOS is a Hyprland desktop built on the original CyberArch dotfiles. It has an AGS/Astal shell, a bunch of HUD-inspired controls, a Quickshell lock screen and enough visual effects to make my GPU question my decisions.
+
+> This is still a beta. The source has working features and isolated tests, but a clean install, upgrades and the whole graphical desktop still need wider live-session testing.
+
+## The desktop thingies
+
+- **Edge trays** -> CPU/RAM, controls, and weather/markets each have a tab. Hover to reveal it, then click to open; hovering alone won't throw widgets in your face. The system tray opens the full monitor, controls hold audio, brightness, network, Bluetooth, music, recording and power, and the information tray holds weather and markets.
+- **System monitor** -> Processes, system info, startup entries and logs (that you can primes in it). The CPU/RAM panel samples while it's visible and lets you open the full view.
+
+- **Weather and markets** -> Current conditions and a seven-day forecast for your saved city, plus stocks, crypto and news. Click weather for the forecast, right-click to change city, and double-click markets for the full view. The checked-in city is Edogawa, Tokyo; change it in the UI.
+
+- **App launcher and utility wheel** -> `SUPER + TAB` opens the searchable app menu. `SUPER + SPACE` opens the beta wheel: Q terminal, W forecast, E apps, A audio, S system and D player. These are fixed assignments for now, not a scratchpad.
+
+- **Messages and notifications** -> The messages panel keeps notification history. The optional native C/GTK renderer gives popups cut corners (yes, I brought C to a notification fight). See the [notification guide](components/notifications/README.md) for setup, fallback and controls.
+
+- **Music and capture** -> A Radioport-inspired media player, screenshots and screen recording. Kitty is the terminal; fish and its SAMURAI banner are optional installer choices.
+
+- **Themes and effects** -> Palette switching, configurable motion and edge glow, plus optional CRT/VHS shader and a degauss burst. Secondary-color hover/focus treatment is currently on selected tray tabs, the CPU/RAM panel and standard glass dialogs; other surfaces still need work.
+
+- **Updates** -> Package notices and a release banner bring updates to the HUD. The updater stages a release and can roll back if activation fails; details are below.
+
+- **Lock screen** -> Quickshell handles locking. The installer also offers SDDM setup for login. (Prolly will change too)
+
+## Shit to do
+
+> Scope creep driven development is alive and well lmfao.
+
+- [ ] Replace some of the current game sound effects with my own guitar recordings.
+- [ ] Keep tweaking the UI and extending the secondary-color treatment.
+- [ ] Figure out the launcher and system monitor redesigns; see [the roadmap](ROADMAP.md) for the current proposals.
+- [ ] Test the wheel, trays, notifications, scaling, hotplug, installation and upgrades in more real Hyprland sessions.
+- [ ] Investigate the included CyberSpace app and decide what to do with it.
+- [ ] Explore a scratchpad; the utility wheel doesn't manage one yet.
+- [X] Add optional color palettes and a toggleable CRT/VHS shader.
+- [X] Keep Kitty as the terminal.
+
+---
 
 ## Requirements
 
-- **Arch Linux or AUR based distros.**
-- **Hyprland ≥ 0.56**
-- An **AUR helper**: `yay` or `paru` (Always check PKGBUILD btw)
-- A running Hyprland session (so theming + first-run setup can apply)
-- The native notification renderer needs GTK 3, `gtk-layer-shell`, `pkgconf`,
-  a C compiler and `libastal-notifd-git`. The installer checks these dependencies.
+- Arch Linux or an Arch-based distro, with **Hyprland ≥ 0.56**.
+- Internet access, `sudo`, and a running Hyprland session for setup and applying the theme.
+- `yay` or `paru` for AUR dependencies. The installer can offer to bootstrap `yay` if neither exists; check PKGBUILDs before installing shit from the AUR.
+- AGS / Astal and the other desktop dependencies: the installer scans for missing packages and offers to install them. The native notification renderer also needs GTK 3, `gtk-layer-shell`, `pkgconf`, a C compiler and `libastal-notifd-git`.
 
 ---
 
 ## Install
 
 ```bash
-git clone https://github.com/neurmancer/Neuro-s-Arch-Dotfiles.git
+git clone https://github.com/Neuro-Software-Distribution/Neuro-s-Arch-Dotfiles.git
 cd Neuro-s-Arch-Dotfiles
 chmod +x install.sh
 ./install.sh
 ```
 
-The installer builds the C notification renderer and selects it for new
-installations when the build succeeds. It starts after the NeurOS shell is
-ready; an existing explicit opt-out is preserved. If the shell is already
-running, use the notification setup command below or restart the shell after
-installation. A different notification server is left running if NeurOS
-cannot safely hand it off.
+Run it as your normal user and read the prompts. The installer can install packages, write system files and change display-manager and Hyprland configuration; it also offers optional fish and login setup. Back up your setup first if you have configs you care about. The installed theme lives at `~/.config/hypr/themes/cyberpunk`.
+
+The installer builds the C notification renderer and selects it for new installations when the build succeeds. It starts after the NeurOS shell is ready; an existing explicit opt-out is preserved. If the shell is already running, use the notification setup command below or restart the shell after installation. A different notification server is left running if NeurOS cannot safely hand it off.
 
 ---
 
@@ -334,42 +283,38 @@ are defined in [`config/keybinds.lua`](config/keybinds.lua).
 
 ## Layout
 
-```
+```text
 cyberpunk/
-├─ core.ts              # HUD entry point (AGS / astal / GJS)
-├─ env.ts              # Environment and runtime helpers
-├─ theme.lua            # Hyprland full theme
-├─ install.sh
-├─ package.json
-├─ tsconfig.json
-├─ config/
-│  ├─ city.json                 #  Saved location (starts by default in London,UK)
-│  └─ keybinds.ts            # Keybinds for theme
-│
-├─ shaders/
-│  └─ neuros-crt-vhs.frag    # Hyprland CRT/VHS post-processing shader
-│  └─ neuros-degauss.frag    # Short-lived magnetic degaussing burst
-│
-├─ components/
-│  ├─ modules/          # The widgets and main components of the theme HD
-│  ├─ login/            # Quickshell login
-│  ├─ style/            # cyber.scss and cyber.css
-│  └─ glitch.frag
-│
-├─ scripts/             # launcher, screenshot, screenrecord, ws, terminal, and other used scripts.
-├─ assets/               # fonts, cursor, icons, kitty, kvantum, hyprbars, and resources
-└─ preview/
+├── core.ts                 # AGS shell entry point
+├── env.ts                  # Environment and runtime helpers
+├── theme.lua               # Hyprland theme
+├── install.sh / updater.sh # Setup and release updates
+├── config/                 # Keybinds, opacity and saved city
+├── components/
+│   ├── modules/            # Trays, menus, widgets and settings
+│   ├── notifications/      # Native C notification renderer + guide
+│   ├── login/              # Quickshell lock screen and SDDM theme
+│   ├── apps/               # Included CyberSpace experiment
+│   └── style/              # Shell styling
+├── scripts/                # Launch, restart, capture, theme and setup helpers
+├── shaders/                # CRT/VHS and degauss effects
+├── assets/                 # Fonts, icons, audio, wallpapers and themes
+├── concept_art/            # Design experiments
+└── tests/                  # Isolated regression checks and harnesses
 ```
+
+[ROADMAP.md](ROADMAP.md) has future design directions; [RELIABILITY_AUDIT.md](RELIABILITY_AUDIT.md) tracks fixes and testing gaps (which none of your concerns OwO). The repo license is [MIT](LICENSE).
 
 ---
+
 ## Credits
 
-- Built on **[Hyprland](https://hypr.land)**, **[AGS / Aylur's GTK Shell](https://github.com/Aylur/ags)**, and **[astal](https://github.com/Aylur/astal)**.
-- Lockscreen on **[quickshell](https://quickshell.org)**.
-- Terminal: **[Kitty](https://sw.kovidgoyal.net/kitty/)**.
-- The custom titlebars are a small cairo-bevel patch over Hyprland's **hyprbars** plugin, from original hyprbars by the Hyprland project.
-- Projekt Red obviously for the game Cyberpunk 2077 UI Designs and aesthetics.
- 
+- Built on [Hyprland](https://hypr.land), [AGS / Aylur's GTK Shell](https://github.com/Aylur/ags), and [Astal](https://github.com/Aylur/astal).
+- Lock screen: [Quickshell](https://quickshell.org). Terminal: [Kitty](https://sw.kovidgoyal.net/kitty/).
+- The custom titlebars use a cairo-bevel patch over Hyprland's hyprbars plugin.
+- CD Projekt Red for the Cyberpunk 2077 UI designs and aesthetics.
+- And of course [ARCANGEL0's CyberArch Dotfiles](https://github.com/ARCANGEL0/CyberArch-dotfiles), where this whole thing started. Go give the original author some love.
+
 <div align="center">
 
 ## Support the Original Author
