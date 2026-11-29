@@ -9,6 +9,7 @@ import GLib from "gi://GLib"
 import { SCREEN_WIDTH, SCREEN_HEIGHT, CYBER_DIR, winScale, monW, monH } from "../../env.ts"
 import { NEON, USER, USER_A, f, onColorChange, menuBg, glassMode } from "./colors.ts"
 import { sndOn, sndFile, animOn } from "./config.ts"
+import { createAttention, traceAttentionEdge, attentionGlow } from "./attention.ts"
 
 const Cairo = (imports as any).cairo
 
@@ -64,7 +65,10 @@ let apps: any[] = []
 let filtered: any[] = []
 let query = "", searchFlash = 0
 let scroll = 0, scrollTarget = 0
-let mouseY = 0
+let mouseX = 0, mouseY = 0
+let hoveredEntry: any = null
+const rowAttention = new Map<any, ReturnType<typeof createAttention>>()
+const clearRowAttention = () => { for (const a of rowAttention.values()) a.dispose(); rowAttention.clear(); hoveredEntry = null }
 let lastFocusIdx = -1
 let animT = null
 let intro = 0, introTarget = 0
@@ -75,6 +79,7 @@ const GLYPH = "0123456789ABCDEFGHJKLMNPRSTUVWXYZ#%@/<>*"
 const applyFilter = () => {
  if (wheelCfg.masked) { filtered = apps.slice(); scroll = 0; scrollTarget = 0; animate(); return }
  const q = query.toLowerCase().trim()
+ if (wheelCfg.retroApps) clearRowAttention()
  if (!q) filtered = apps.slice()
  else filtered = apps.map((a) => [a, (a.label || "").toLowerCase()] as [any, string])
      .filter((p) => p[1].includes(q))
@@ -124,7 +129,7 @@ const itemPath = (ctx, bx, by, bw, bh) => {
  ctx.closePath()
 }
 
-const drawRow = (ctx, entry, x, ry, num, A, focused) => {
+const drawRow = (ctx, entry, x, ry, num, A, focused, attention = 0) => {
  if (wheelCfg.appIndex) { drawIndexRow(ctx, entry, x, ry, num, A, focused); return }
  const app = entry
  const h = ROW_H - 8
@@ -158,6 +163,22 @@ const drawRow = (ctx, entry, x, ry, num, A, focused) => {
  itemPath(ctx, bx, by, bw, h); ctx.setSourceRGBA(USER.wheelfg[0], USER.wheelfg[1], USER.wheelfg[2], (focused ? 0.97 : 0.72) * A); ctx.setLineWidth(1.6); ctx.stroke()
 
 
+ // The same clockwise edge takeover used by the tray tabs follows the
+ // original bevel, with its glow controlled by the interaction setting.
+ if (wheelCfg.retroApps && attention > 0) {
+     const points = [[bx, by], [bx + bw - 5, by], [bx + bw, by + 5],
+         [bx + bw, by + h], [bx + 4, by + h], [bx + 4, by + h - 20], [bx, by + h - 24]]
+     const glow = attentionGlow()
+     const stroke = (width, opacity) => {
+         traceAttentionEdge(ctx, points, attention)
+         ctx.setSourceRGBA(USER.press[0], USER.press[1], USER.press[2], opacity * A)
+         ctx.setLineWidth(width); ctx.stroke()
+     }
+     if (glow > 0) { stroke(7, 0.07 * glow); stroke(4, 0.16 * glow) }
+     stroke(1.8, 0.98)
+     ctx.setSourceRGBA(USER.press[0], USER.press[1], USER.press[2], attention * A)
+     ctx.setLineWidth(1.5); ctx.rectangle(nx, ny, nsz, nsz); ctx.stroke()
+ }
  ctx.selectFontFace(TITLE, 0, 1); ctx.setFontSize(15); ctx.setSourceRGBA(1, 1, 1, (focused ? 1 : 0.9) * A)
  let nm2 = truncate(entry.label, 22)
  if (searchFlash > 0.03) nm2 = nm2.split("").map((c) => (c === " " || Math.random() > searchFlash * 0.85) ? c : GLYPH[(Math.random() * GLYPH.length) | 0]).join("")
@@ -288,6 +309,19 @@ const drawContent = (ctx) => {
      ctx.setSourceRGBA(USER.wheelfg[0], USER.wheelfg[1], USER.wheelfg[2], 0.5)
      ctx.setLineWidth(1); ctx.newPath(); ctx.moveTo(LIST_X, top - 9); ctx.lineTo(LIST_X + ROW_W, top - 9); ctx.stroke()
  } else {
+ if (wheelCfg.retroApps) {
+     // Broken instrument rails and index ticks follow the carousel rather than
+     // enclosing it in a conventional window frame.
+     const rx = LIST_X - 38
+     ctx.setSourceRGBA(USER.wheelfg[0], USER.wheelfg[1], USER.wheelfg[2], 0.35)
+     ctx.setLineWidth(1); ctx.moveTo(rx, top + 8); ctx.lineTo(rx, top + bandH - 8); ctx.stroke()
+     for (let i = 0; i < VISIBLE; i++) {
+         const y = top + i * ROW_H + ROW_H / 2
+         ctx.moveTo(rx - (i === 4 ? 8 : 4), y); ctx.lineTo(rx + 4, y); ctx.stroke()
+     }
+     ctx.setSourceRGBA(USER.press[0], USER.press[1], USER.press[2], 0.65)
+     ctx.moveTo(rx - 8, cy); ctx.lineTo(rx + 8, cy); ctx.stroke()
+ }
  ctx.selectFontFace(MONO, 0, 1); ctx.setFontSize(11); ctx.setSourceRGBA(USER.press[0], USER.press[1], USER.press[2], 0.55); ctx.moveTo(LIST_X, top - 46); ctx.showText(wheelCfg.subtitle)
  ctx.selectFontFace(TITLE, 0, 1); ctx.setFontSize(22)
  const titleW = ctx.textExtents(wheelCfg.title).width
@@ -302,13 +336,13 @@ const drawContent = (ctx) => {
  ctx.setSourceRGBA(USER.wheelfg[0], USER.wheelfg[1], USER.wheelfg[2], 0.4); ctx.setLineWidth(1); ctx.newPath(); ctx.moveTo(LIST_X, top - 8); ctx.lineTo(LIST_X + ROW_W, top - 8); ctx.stroke()
  }
 
+ RENDER.length = 0
  if (n === 0) {
      ctx.selectFontFace(TITLE, 0, 1); ctx.setFontSize(18); ctx.setSourceRGBA(USER.press[0], USER.press[1], USER.press[2], 0.85)
      ctx.moveTo(LIST_X + 30, cy); ctx.showText(query && apps.length > 0 ? "// NO MATCH" : wheelCfg.emptyText)
  } else {
 
 
-     RENDER.length = 0
      const base = Math.round(scroll), frac = scroll - base
      const HALF = Math.ceil(VISIBLE / 2) + 2
      const wrap = n > VISIBLE
@@ -324,10 +358,26 @@ const drawContent = (ctx) => {
          const ry = Math.round(cy + slotPos * ROW_H - (ROW_H - 8) / 2)
          const x = LIST_X + CURVE * t * t
          num++
-         RENDER.push({ entry: filtered[idx], y0: ry, y1: ry + ROW_H - 8, num, idxAbs: base + k })
-         drawRow(ctx, filtered[idx], x, ry, num, A, Math.abs(slotPos) < 0.5)
+         const entry = filtered[idx], selected = Math.abs(slotPos) < 0.5
+         RENDER.push({ entry, x0: x, x1: x + ROW_W, y0: ry, y1: ry + ROW_H - 8, num, idxAbs: base + k })
+         let amount = 0
+         if (wheelCfg.retroApps) {
+             const hovered = hoveredEntry === entry
+             let state = rowAttention.get(entry)
+             if (!state && (selected || hovered)) { state = createAttention(menuArea, () => true, { enterMs: 650, exitMs: 450, linear: true }); rowAttention.set(entry, state) }
+             if (state) {
+                 state.set({ selected, hovered })
+                 amount = state.value
+                 if (!selected && !hovered && amount === 0) { state.dispose(); rowAttention.delete(entry) }
+             }
+         }
+         drawRow(ctx, entry, x, ry, num, A, selected, amount)
      }
      ctx.restore()
+     if (wheelCfg.retroApps) {
+         const visible = new Set(RENDER.map(r => r.entry))
+         for (const [entry, state] of rowAttention) if (!visible.has(entry)) { state.dispose(); rowAttention.delete(entry) }
+     }
      if (searchFlash > 0.02) drawSearchGlitch(ctx, top, bandH)
  }
 
@@ -343,7 +393,7 @@ const animate = () => {
       scroll += (scrollTarget - scroll) * (sm ? 0.28 : 1)
       if (searchFlash > 0) searchFlash = sm ? Math.max(0, searchFlash - 0.06) : 0
       intro += (introTarget - intro) * (sm ? 0.4 : 1)
-      if (introTarget === 0 && intro < 0.02) { intro = 0; if (menuWin) menuWin.visible = false }
+      if (introTarget === 0 && intro < 0.02) { intro = 0; clearRowAttention(); if (menuWin) menuWin.visible = false }
       const settled = Math.abs(scrollTarget - scroll) < 0.002 && searchFlash <= 0 && Math.abs(introTarget - intro) < 0.004
       if (settled) { scroll = scrollTarget; intro = introTarget; stopAnim() }
       const fi = Math.round(scroll)
@@ -353,11 +403,12 @@ const animate = () => {
 }
 
 const activate = (entry) => { if (!entry) return; wheelCfg.onActivate?.(entry.data) }
-const rowAtY = (y) => RENDER.find((r) => y >= r.y0 && y <= r.y1)
+const rowAtY = (y) => RENDER.find((r) => y >= r.y0 && y <= r.y1 && (!wheelCfg.retroApps || (mouseX >= r.x0 && mouseX <= r.x1)))
 
 
 export const openWheel = (cfg, entries) => {
   if (!menuWin) return
+  clearRowAttention()
   wheelCfg = cfg
   apps = entries; query = ""; filtered = apps.slice(); searchFlash = 0; scroll = 0; scrollTarget = 0
   active = true; intro = 1; introTarget = 1; lastFocusIdx = -1
@@ -380,7 +431,7 @@ export const updateWheel = (entries) => {
 export const isWheelOpen = () => active
 export const closeWheel = () => {
   if (!active) return
-  active = false; introTarget = 0; animate()
+  active = false; introTarget = 0; hoveredEntry = null; clearRowAttention(); animate()
   const r = wheelCfg.onReset; if (r) r()
 }
 let cachedDisplay: string | undefined
@@ -423,7 +474,7 @@ export const openAppsMenu = () => {
  if (!menuWin) return
  if (active) { closeWheel(); return }
  appInfoCache = null
- openWheel({ appIndex: true, title: "APPS", subtitle: "// CYBERDECK.OS — RUNNING", footer: FOOTER_APPS, searchable: true, onActivate: launchApp, onSecondary: null, onReset: null, emptyText: "// NO APPS" }, buildAppEntries())
+ openWheel({ retroApps: true, title: "APPS", subtitle: "// NEUROS  /  APPLICATION INDEX", footer: FOOTER_APPS, searchable: true, onActivate: launchApp, onSecondary: null, onReset: null, emptyText: "// NO APPS" }, buildAppEntries())
 }
 
 export const AppsMenuWindow = () => {
@@ -433,11 +484,17 @@ export const AppsMenuWindow = () => {
  onColorChange(() => menuArea.queue_draw())
 
  const evt = EventBox({ child: menuArea })
- try { evt.add_events(Gdk.EventMask.BUTTON_PRESS_MASK | Gdk.EventMask.POINTER_MOTION_MASK | Gdk.EventMask.SCROLL_MASK) } catch {}
- evt.connect("motion-notify-event", (_w, e) => { try { const c = e.get_coords?.(); mouseY = c && c.length >= 3 ? c[2] / winScale(menuWin) : e.y / winScale(menuWin) } catch { mouseY = e.y / winScale(menuWin) } return false })
+ try { evt.add_events(Gdk.EventMask.BUTTON_PRESS_MASK | Gdk.EventMask.POINTER_MOTION_MASK | Gdk.EventMask.LEAVE_NOTIFY_MASK | Gdk.EventMask.SCROLL_MASK) } catch {}
+ evt.connect("motion-notify-event", (_w, e) => {
+     try { const c = e.get_coords?.(); mouseX = (c && c.length >= 3 ? c[1] : e.x) / winScale(menuWin); mouseY = (c && c.length >= 3 ? c[2] : e.y) / winScale(menuWin) } catch { mouseX = e.x / winScale(menuWin); mouseY = e.y / winScale(menuWin) }
+     if (wheelCfg.retroApps) { const next = rowAtY(mouseY)?.entry || null; if (next !== hoveredEntry) { hoveredEntry = next; menuArea.queue_draw() } }
+     return false
+ })
+ evt.connect("leave-notify-event", () => { if (hoveredEntry) { hoveredEntry = null; menuArea.queue_draw() } return false })
  evt.connect("button-press-event", (_w, e) => {
      if (!active) return true
      let b = 1; try { b = e.get_button?.()[1] ?? e.button } catch {}
+     try { const c = e.get_coords?.(); mouseX = (c && c.length >= 3 ? c[1] : e.x) / winScale(menuWin); mouseY = (c && c.length >= 3 ? c[2] : e.y) / winScale(menuWin) } catch {}
      const r = rowAtY(mouseY)
      if (b === 3) { if (r && wheelCfg.onSecondary) wheelCfg.onSecondary(r.entry.data); else closeWheel(); return true }
      if (r) {
@@ -461,7 +518,7 @@ export const AppsMenuWindow = () => {
       let moved = false
       if (up) { scrollTarget -= 1; moved = true }
       else if (down) { scrollTarget += 1; moved = true }
-      if (moved) { const n = filtered.length; if (n <= VISIBLE) scrollTarget = Math.max(0, Math.min(n - 1, scrollTarget)); beep() }
+      if (moved) { hoveredEntry = null; const n = filtered.length; if (n <= VISIBLE) scrollTarget = Math.max(0, Math.min(n - 1, scrollTarget)); beep() }
       animate(); return true
   })
 
@@ -475,8 +532,8 @@ export const AppsMenuWindow = () => {
      let k = 0; try { const r = e.get_keyval?.(); k = r ? r[1] : e.keyval } catch { k = e.keyval }
      const n = filtered.length
      if (k === Gdk.KEY_Escape) { if (query && !wheelCfg.masked) { query = ""; applyFilter() } else closeWheel(); return true }
-      if (k === Gdk.KEY_Up) { scrollTarget -= 1; const n = filtered.length; if (n <= VISIBLE) scrollTarget = Math.max(0, scrollTarget); beep(); animate(); return true }
-      if (k === Gdk.KEY_Down) { scrollTarget += 1; const n = filtered.length; if (n <= VISIBLE) scrollTarget = Math.min(n - 1, scrollTarget); beep(); animate(); return true }
+      if (k === Gdk.KEY_Up) { hoveredEntry = null; scrollTarget -= 1; const n = filtered.length; if (n <= VISIBLE) scrollTarget = Math.max(0, scrollTarget); beep(); animate(); return true }
+      if (k === Gdk.KEY_Down) { hoveredEntry = null; scrollTarget += 1; const n = filtered.length; if (n <= VISIBLE) scrollTarget = Math.min(n - 1, scrollTarget); beep(); animate(); return true }
      if (k === Gdk.KEY_Return || k === Gdk.KEY_KP_Enter) { if (wheelCfg.onSubmit) { wheelCfg.onSubmit(query); return true } if (n) activate(filtered[mod(Math.round(scroll), n)]); return true }
      if (k === Gdk.KEY_BackSpace) { if (wheelCfg.searchable && query) { query = query.slice(0, -1); applyFilter() } return true }
 

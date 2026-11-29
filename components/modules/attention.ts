@@ -11,7 +11,7 @@ export const attentionColors = () => ({
 export const attentionGlow = () => ({ off: 0, low: 0.35, normal: 0.7, strong: 1.2 }[cfgStr("interactionGlow")] ?? 0.7)
 
 export type AttentionState = { hovered: boolean; focused: boolean; selected: boolean }
-export const createAttention = (area: any, motionEnabled = () => true) => {
+export const createAttention = (area: any, motionEnabled = () => true, timing = { enterMs: 180, exitMs: 160, linear: false }) => {
     const state: AttentionState = { hovered: false, focused: false, selected: false }
     let value = 0, target = 0, tick = 0, disposed = false
     const stop = () => { if (tick) { area.remove_tick_callback(tick); tick = 0 } }
@@ -24,10 +24,10 @@ export const createAttention = (area: any, motionEnabled = () => true) => {
             value = target; area.queue_draw(); return
         }
         const from = value, start = GLib.get_monotonic_time()
-        const duration = (target ? 180_000 : 160_000) * Math.abs(target - from)
+        const duration = (target ? timing.enterMs : timing.exitMs) * 1000 * Math.abs(target - from)
         tick = area.add_tick_callback((_widget, clock) => {
             const t = Math.min(1, Math.max(0, (clock.get_frame_time() - start) / duration))
-            value = from + (target - from) * (1 - (1 - t) ** 3)
+            value = from + (target - from) * (timing.linear ? t : 1 - (1 - t) ** 3)
             area.queue_draw()
             if (t < 1) return true
             value = target; tick = 0; return false

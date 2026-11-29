@@ -55,7 +55,7 @@ NeurOS is a Hyprland desktop built on the original CyberArch dotfiles. It has an
 
 - [ ] Replace some of the current game sound effects with my own guitar recordings.
 - [ ] Keep tweaking the UI and extending the secondary-color treatment.
-- [ ] Figure out the launcher and system monitor redesigns; see [the roadmap](ROADMAP.md) for the current proposals.
+- [ ] Figure out the launcher and system monitor redesigns.
 - [ ] Test the wheel, trays, notifications, scaling, hotplug, installation and upgrades in more real Hyprland sessions.
 - [ ] Investigate the included CyberSpace app and decide what to do with it.
 - [ ] Explore a scratchpad; the utility wheel doesn't manage one yet.
@@ -136,8 +136,6 @@ and inspect `~/.local/state/cyberarch/shell.log`. Run
 `~/.config/hypr/themes/cyberpunk/scripts/restart` from the graphical session after
 repairing the error. Startup retries are bounded; restart prebuilds the replacement
 and retains the last healthy bundle for recovery.
-
-Release status and remaining desktop validation: [reliability audit](RELIABILITY_AUDIT.md).
 
 ---
 
@@ -303,7 +301,7 @@ cyberpunk/
 └── tests/                  # Isolated regression checks and harnesses
 ```
 
-[ROADMAP.md](ROADMAP.md) has future design directions; [RELIABILITY_AUDIT.md](RELIABILITY_AUDIT.md) tracks fixes and testing gaps (which none of your concerns OwO). The repo license is [MIT](LICENSE).
+The repo license is [MIT](LICENSE).
 
 ---
 
@@ -331,3 +329,4 @@ cyberpunk/
 𝝺𝗿𝗰𝗮𝗻𝗴𝗲𝗹𝗼 @ 2026
 
 </div>
+sad

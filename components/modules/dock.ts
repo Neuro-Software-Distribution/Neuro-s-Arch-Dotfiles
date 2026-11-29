@@ -228,10 +228,11 @@ const VertDock = (mon?: any) => {
  musicPoll()
  openRefresh()
  const offModal = onModalChange(openRefresh), offPlayer = onPlayerChange(openRefresh)
- area.connect("map", () => { stateRefresh(); musicPoll(); openRefresh() })
- area.connect("unmap", () => { if (mTick) { mTick.cancel(); mTick = null }; hover.cancel(); hoverBus.key = null })
- const a = interval(6000, stateRefresh), mp = interval(1500, musicPoll)
- area.connect("destroy", () => { destroyed = true; a.cancel(); mp.cancel(); mTick && mTick.cancel(); hover.cancel(); recolorV(); offModal(); offPlayer(); if (musicTap) musicTap.cancel(); hoverers.splice(hoverers.indexOf(hover.kick), 1) })
+ let a: any = null, mp: any = null
+ const stopPolling = () => { if (a) { a.cancel(); a = null } if (mp) { mp.cancel(); mp = null } }
+ area.connect("map", () => { stateRefresh(); musicPoll(); openRefresh(); if (!a) a = interval(6000, stateRefresh); if (!mp) mp = interval(1500, musicPoll) })
+ area.connect("unmap", () => { stopPolling(); if (mTick) { mTick.cancel(); mTick = null }; hover.cancel(); hoverBus.key = null })
+ area.connect("destroy", () => { destroyed = true; stopPolling(); mTick && mTick.cancel(); hover.cancel(); recolorV(); offModal(); offPlayer(); if (musicTap) musicTap.cancel(); hoverers.splice(hoverers.indexOf(hover.kick), 1) })
   return evt
 }
 
@@ -277,10 +278,11 @@ const HorizDock = (mon?: any) => {
  stateRefresh()
  openRefresh()
  const offModal = onModalChange(openRefresh)
- area.connect("map", () => { stateRefresh(); openRefresh() })
- area.connect("unmap", () => { hover.cancel(); hoverBus.key = null })
- const a = interval(6000, stateRefresh)
- area.connect("destroy", () => { destroyed = true; a.cancel(); hover.cancel(); recolorH(); offModal(); hoverers.splice(hoverers.indexOf(hover.kick), 1) })
+ let a: any = null
+ const stopPolling = () => { if (a) { a.cancel(); a = null } }
+ area.connect("map", () => { stateRefresh(); openRefresh(); if (!a) a = interval(6000, stateRefresh) })
+ area.connect("unmap", () => { stopPolling(); hover.cancel(); hoverBus.key = null })
+ area.connect("destroy", () => { destroyed = true; stopPolling(); hover.cancel(); recolorH(); offModal(); hoverers.splice(hoverers.indexOf(hover.kick), 1) })
   return evt
 }
 

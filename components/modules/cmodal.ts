@@ -17,7 +17,6 @@ import {
 import { openWheel, updateWheel, closeWheel, isWheelOpen } from "./appsmenu.ts"
 import { makePlane } from "./proj.ts"
 import { getAurUpdates, cachedAurUpdates, startUpgrade, dismissAurBar, getThemeUpdate, cachedThemeUpdate, startThemeUpdate, dismissThemeBar } from "./aurbar.ts"
-import { startModalStats, stopModalStats } from "./sys.ts"
 import { ThemesWindow, toggleThemeSettings } from "./themesettings.ts"
 import { TerminalThemeCtrl } from "./terminal_theme.ts"
 import { ThemeSettingsCtrl } from "./themesettings_ctrl.ts"
@@ -241,6 +240,7 @@ export const createModal = (spec) => {
             const idleMs = spec.idleFrameMs ?? 0
             const now = Date.now()
             if (intro !== previousIntro || (idleMs > 0 && now - lastFrame >= idleMs)) { lastFrame = now; area && area.queue_draw() }
+            if (introTarget === 1 && intro === 1 && idleMs <= 0 && !spec.onFrame && animT) { animT.cancel(); animT = null }
         })
         if (spec.poll && !pollT) pollT = interval(spec.pollMs || 1500, spec.poll)
     }
@@ -1269,6 +1269,7 @@ const SysCtrl = (SW, SH) => {
       logLines: [],
     }
     let ctrl
+    let systemInfoLoaded = false, initLoaded = false, gpuPending = false, processPending = false, logsPending = false
     const fetchInitApps = () => {
         sh(`seen=""
 for f in "$HOME/.config/autostart"/*.desktop /etc/xdg/autostart/*.desktop; do
@@ -1350,16 +1351,18 @@ fi`).then(() => timeout(200, fetchInitApps))
       ctrl.requestDraw()
   }
     const fetchGpuLoad = () => {
+      if (gpuPending) return
+      gpuPending = true
       sh("nvidia-smi --query-gpu=utilization.gpu --format=csv,noheader,nounits 2>/dev/null").then((o) => {
         const v = parseFloat(o.trim()); if (!isNaN(v)) return pushGpu(v)
-      sh("cat /sys/class/drm/card*/device/gpu_busy_percent 2>/dev/null | head -1").then((o2) => {
+      return sh("cat /sys/class/drm/card*/device/gpu_busy_percent 2>/dev/null | head -1").then((o2) => {
             const v2 = parseFloat(o2.trim()); if (!isNaN(v2)) return pushGpu(v2)
-        sh("A=$(cat /sys/class/drm/card*/device/drm/*/gt_act_freq_mhz 2>/dev/null|head -1); M=$(cat /sys/class/drm/card*/device/drm/*/gt_max_freq_mhz 2>/dev/null|head -1); echo \"$A $M\"").then((o3) => {
+        return sh("A=$(cat /sys/class/drm/card*/device/drm/*/gt_act_freq_mhz 2>/dev/null|head -1); M=$(cat /sys/class/drm/card*/device/drm/*/gt_max_freq_mhz 2>/dev/null|head -1); echo \"$A $M\"").then((o3) => {
           const [a, m] = o3.trim().split(/\s+/).map(Number)
                 if (m > 0 && !isNaN(a)) pushGpu(Math.round(a / m * 100))
         })
       })
-        })
+        }).finally(() => { gpuPending = false })
     }
     const sample = () => {
         const c = cpuSnap()
@@ -1410,19 +1413,30 @@ fi`).then(() => timeout(200, fetchInitApps))
         ctrl.requestDraw()
     })
     const fetchLogs = () => {
+      if (logsPending) return
+      logsPending = true
       sh("journalctl -n 200 --no-pager 2>/dev/null").then((o) => {
         st.logLines = o.split("\n").filter(Boolean)
-            ctrl.requestDraw()
-      })
+        ctrl.requestDraw()
+      }).finally(() => { logsPending = false })
+    }
+    const loadTab = () => {
+        if (st.tab === "system") {
+            if (!systemInfoLoaded) { systemInfoLoaded = true; fetchSysInfo(); fetchCpuExtra(); fetchGpuExtra() }
+            fetchGpuLoad()
+        } else if (st.tab === "init" && !initLoaded) { initLoaded = true; fetchInitApps() }
+        else if (st.tab === "logs") fetchLogs()
     }
     const refresh = () => {
         sample()
-        fetchGpuLoad()
-      if (st.tab === "logs") fetchLogs()
+        if (st.tab === "system") fetchGpuLoad()
+        if (st.tab === "logs") fetchLogs()
+        if (st.tab !== "task" || processPending) return
+        processPending = true
         sh("ps -eo pid,comm,%cpu,%mem --sort=-%cpu --no-headers 2>/dev/null | head -20").then((o) => {
             st.procs = o.trim().split("\n").filter(Boolean).map((l) => { const p = l.trim().split(/\s+/); return { pid: p[0], name: p.slice(1, p.length - 2).join(" "), cpu: Math.round(parseFloat(p[p.length - 2]) / NCORES), mem: Math.round(parseFloat(p[p.length - 1])) } })
             ctrl.requestDraw()
-        })
+        }).finally(() => { processPending = false })
         if (st.sel) sh(`ps -p ${st.sel} -o comm=,%cpu=,%mem= 2>/dev/null`).then((o) => {
             const t = o.trim()
             if (t) { const p = t.split(/\s+/); st.selProc = { pid: st.sel, name: p.slice(0, p.length - 2).join(" "), cpu: Math.round(parseFloat(p[p.length - 2]) / NCORES), mem: Math.round(parseFloat(p[p.length - 1])) } }
@@ -1436,9 +1450,10 @@ fi`).then(() => timeout(200, fetchInitApps))
         onOpen: () => {
             st.sel = ""; st.selProc = null; st.scroll = 0; st.cpuHist = []; st.ramHist = []
             st.upHist = []; st.downHist = []; st.prevCpu = null; st.prevNet = null
-            startModalStats(); sample(); refresh(); refreshDisks(); fetchSysInfo(); fetchCpuExtra(); fetchGpuExtra(); fetchInitApps(); sysSndOn()
+            systemInfoLoaded = false; initLoaded = false
+            refresh(); refreshDisks(); loadTab(); sysSndOn()
         },
-        onClose: () => { stopModalStats(); sysSndOff() },
+        onClose: () => { sysSndOff() },
         poll: refresh, pollMs: 900,
         onKey: (key) => {
             const tabs = ["task", "system", "init", "logs"]
@@ -1450,7 +1465,7 @@ fi`).then(() => timeout(200, fetchInitApps))
             }
             if (next >= 0) {
                 st.tab = tabs[next]
-                if (st.tab === "logs") fetchLogs()
+                loadTab()
                 ctrl.requestDraw(); return true
             }
             if (key === Gdk.KEY_Up || key === Gdk.KEY_Down) {
@@ -1514,7 +1529,7 @@ fi`).then(() => timeout(200, fetchInitApps))
                 txt(ctx, tabX + 14, tabY + 20, label, MONO, 11, color, active || hovered ? 1 : 0.75, 1)
                 if (active) { ctx.rectangle(tabX + 5, tabY + 7, 3, 16); ctx.fill() }
                 const x = tabX
-                g.push({ kind: "tab", key: `tab:${id}`, hoverable: true, bx0: x, by0: tabY, bx1: x + width, by1: tabY + 30, on: () => { st.tab = id; if (id === "logs") fetchLogs(); ctrl.requestDraw() } })
+                g.push({ kind: "tab", key: `tab:${id}`, hoverable: true, bx0: x, by0: tabY, bx1: x + width, by1: tabY + 30, on: () => { st.tab = id; loadTab(); ctrl.requestDraw() } })
                 tabX += width + 8
             })
             const mx = X + 60, mw = W - 120

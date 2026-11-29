@@ -98,3 +98,14 @@ test('all six palettes provide live finite primary and secondary accents', () =>
         assert.deepEqual(Array.from(secondary), Array.from(palette.press, v => v / 255))
     }
 })
+
+test('custom launcher timing advances evenly and retracts without changing defaults', () => {
+    const f = fixture(), a = f.createAttention(f.area, () => true, { enterMs: 900, exitMs: 600, linear: true })
+    a.set({ selected: true }); f.frame(450)
+    assert.ok(Math.abs(a.value - 0.5) < 0.001)
+    f.frame(450); assert.equal(a.value, 1)
+    a.set({ selected: false }); f.frame(300)
+    assert.ok(Math.abs(a.value - 0.5) < 0.001)
+    f.frame(300); assert.equal(a.value, 0)
+    a.dispose()
+})
