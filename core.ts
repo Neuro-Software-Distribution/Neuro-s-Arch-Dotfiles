@@ -35,6 +35,7 @@ import { CModalWindows, toggleModal, ThemeSettingsWindow } from "./components/mo
 import { openKbConflictsModal } from "./components/modules/kbconflicts.ts"
 import { AurBarWindow, dismissAurBar, dismissThemeBar, showInstalled } from "./components/modules/aurbar.ts"
 import { AppsMenuWindow, openAppsMenu } from "./components/modules/appsmenu.ts"
+import { RunMenuWindow, toggleRunMenu } from "./components/modules/run-menu.ts"
 import { PlayerWindow, togglePlayer } from "./components/modules/player.ts"
 import { NowPlayingWindow } from "./components/modules/nowplaying.ts"
 import { toggleDesignPrototype } from "./components/modules/design-prototype.ts"
@@ -333,6 +334,8 @@ App.start({
  reply("ok")
  } else if (request === "apps-menu") {
  try { openAppsMenu(); reply("ok") } catch (e) { print(e); reply("err") }
+ } else if (request === "run-menu") {
+ try { toggleRunMenu(); reply("ok") } catch (e) { print(e); reply("err") }
  } else if (request === "player") {
  try { togglePlayer() } catch (e) { print(e) }
  reply("ok")
@@ -457,6 +460,7 @@ App.start({
  CModalWindows()
  ThemeSettingsWindow()
  AppsMenuWindow()
+ RunMenuWindow()
  PlayerWindow()
  UtilityWheelWindow()
  registerHudWindows(hudWins)

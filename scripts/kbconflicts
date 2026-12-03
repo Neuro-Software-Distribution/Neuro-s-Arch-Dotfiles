@@ -30,6 +30,7 @@ hl = {
   on = noop, env = noop, config = noop, curve = noop, animation = noop,
   window_rule = noop, layer_rule = noop, plugin = node(),
   gesture = noop, workspace_rule = noop, submap = noop,
+  unbind = noop,
   bind = function(combo)
     local info = debug.getinfo(3, "Sl")
     if info and info.short_src and info.currentline then
@@ -137,6 +138,9 @@ scan_lua() {
     for exp in "${cands[@]}"; do
       canon "$exp" || continue
       c="$CANON_OUT"
+      # The theme explicitly unbinds this earlier shortcut before installing
+      # the NeurOS runner, so the old binding cannot fire alongside it.
+      if [ "$c" = "SUPER+R" ] && [ -n "${THEME_BY_KEY[$c]:-}" ]; then continue; fi
       if [ -n "${THEME_BY_KEY[$c]:-}" ]; then
         CF_FILE+=("$f"); CF_LINE+=("$n")
         CF_TEXT+=("$(printf '%s' "$ln" | sed 's/^[[:space:]]*//' | cut -c1-90)")

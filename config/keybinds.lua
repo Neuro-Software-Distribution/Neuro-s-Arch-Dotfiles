@@ -199,6 +199,9 @@ local function applyDefaults(mod)
 end
 
 CD.bind("SUPER + TAB", app("scripts/launcher"), "LAUNCHER")
+-- Replace the earlier Hyprland run binding; an explicit user.lua binding wins.
+if not Scan.claimed[normCombo("SUPER + R")] then hl.unbind("SUPER + R") end
+CD.bind("SUPER + R", sock("run-menu"), "RUN COMMAND")
 CD.bind("SUPER + T", hl.dsp.exec_cmd("kitty"), "KITTY TERMINAL")
 CD.bind("SUPER + ALT + D", hl.dsp.exec_cmd("discord"), "DISCORD")
 CD.bind("SUPER + E", hl.dsp.exec_cmd("thunar"), "FILES")

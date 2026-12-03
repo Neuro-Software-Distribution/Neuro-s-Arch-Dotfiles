@@ -1,5 +1,5 @@
 import { RUNTIME_DIR } from "../../env.ts"
-import { Window, DrawingArea, EventBox, activeMonitor } from "./widget.ts"
+import { Window, DrawingArea, EventBox, activeMonitor, compositorMonitor } from "./widget.ts"
 import { Anchor, Layer, Exclusivity, Keymode } from "./widget.ts"
 import { interval, timeout, execAsync } from "astal"
 import Gdk from "gi://Gdk?version=3.0"
@@ -412,7 +412,7 @@ export const openWheel = (cfg, entries) => {
   wheelCfg = cfg
   apps = entries; query = ""; filtered = apps.slice(); searchFlash = 0; scroll = 0; scrollTarget = 0
   active = true; intro = 1; introTarget = 1; lastFocusIdx = -1
-  try { menuWin.gdkmonitor = activeMonitor() } catch {}
+  try { menuWin.gdkmonitor = cfg.monitor || activeMonitor() } catch {}
   try { menuWin.keymode = cfg.keymode ?? Keymode.ON_DEMAND } catch {}
   menuWin.visible = true; try { menuWin.present?.() } catch {}
   menuArea?.queue_draw()
@@ -474,7 +474,7 @@ export const openAppsMenu = () => {
  if (!menuWin) return
  if (active) { closeWheel(); return }
  appInfoCache = null
- openWheel({ retroApps: true, title: "APPS", subtitle: "// NEUROS  /  APPLICATION INDEX", footer: FOOTER_APPS, searchable: true, onActivate: launchApp, onSecondary: null, onReset: null, emptyText: "// NO APPS" }, buildAppEntries())
+ openWheel({ monitor: compositorMonitor(), retroApps: true, title: "APPS", subtitle: "// NEUROS  /  APPLICATION INDEX", footer: FOOTER_APPS, searchable: true, onActivate: launchApp, onSecondary: null, onReset: null, emptyText: "// NO APPS" }, buildAppEntries())
 }
 
 export const AppsMenuWindow = () => {

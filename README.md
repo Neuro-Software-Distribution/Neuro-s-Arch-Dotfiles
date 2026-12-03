@@ -28,7 +28,7 @@
 
 NeurOS is a Hyprland desktop built on the original CyberArch dotfiles. It has an AGS/Astal shell, a bunch of HUD-inspired controls, a Quickshell lock screen and enough visual effects to make my GPU question my decisions.
 
-> This is still a beta. The source has working features and isolated tests, but a clean install, upgrades and the whole graphical desktop still need wider live-session testing.
+> This is still a beta. The desktop review is complete and the update flow works; the current priority is design. Clean installation and wider hardware and session testing remain open.
 
 ## The desktop thingies
 
@@ -37,7 +37,7 @@ NeurOS is a Hyprland desktop built on the original CyberArch dotfiles. It has an
 
 - **Weather and markets** -> Current conditions and a seven-day forecast for your saved city, plus stocks, crypto and news. Click weather for the forecast, right-click to change city, and double-click markets for the full view. The checked-in city is Edogawa, Tokyo; change it in the UI.
 
-- **App launcher and utility wheel** -> `SUPER + TAB` opens the searchable app menu. `SUPER + SPACE` opens the beta wheel: Q terminal, W forecast, E apps, A audio, S system and D player. These are fixed assignments for now, not a scratchpad.
+- **App launcher, run menu and utility wheel** -> `SUPER + TAB` opens the searchable app menu. `SUPER + R` opens the NeurOS command runner: type a command and arguments, use arrows to select a PATH suggestion, Tab to complete, and Enter to run. Commands launch directly; shell operators such as pipes require an explicit shell. `SUPER + SPACE` opens the beta wheel: Q terminal, W forecast, E apps, A audio, S system and D player. These are fixed assignments for now, not a scratchpad.
 
 - **Messages and notifications** -> The messages panel keeps notification history. The optional native C/GTK renderer gives popups cut corners (yes, I brought C to a notification fight). See the [notification guide](components/notifications/README.md) for setup, fallback and controls.
 
@@ -51,16 +51,18 @@ NeurOS is a Hyprland desktop built on the original CyberArch dotfiles. It has an
 
 ## Shit to do
 
-> Scope creep driven development is alive and well lmfao.
+> Scope creep driven development is alive and well lmfao. Design is the current priority.
 
 - [ ] Replace some of the current game sound effects with my own guitar recordings.
 - [ ] Keep tweaking the UI and extending the secondary-color treatment.
 - [ ] Figure out the launcher and system monitor redesigns.
-- [ ] Test the wheel, trays, notifications, scaling, hotplug, installation and upgrades in more real Hyprland sessions.
+- [ ] Test the wheel, trays, notifications, scaling, hotplug and installation across more hardware and Hyprland sessions.
 - [ ] Investigate the included CyberSpace app and decide what to do with it.
 - [ ] Explore a scratchpad; the utility wheel doesn't manage one yet.
 - [X] Add optional color palettes and a toggleable CRT/VHS shader.
 - [X] Keep Kitty as the terminal.
+- [X] Complete the current desktop UI review.
+- [X] Verify the update flow works.
 
 ---
 
@@ -200,6 +202,7 @@ their compact widgets and expanded views are hidden.
 | `SUPER + ALT + S` | Toggle CPU / RAM tray |
 | `SUPER + Space` | Utility wheel beta — Q/W/E/A/S/D select, `Esc` cancels |
 | `SUPER + Tab` | App launcher |
+| `SUPER + R` | Run command |
 | `SUPER + SHIFT + Z` | Toggle HUD above / below windows |
 | `SUPER + ALT + H` | Hide / show all desktop widgets together (saved across restarts) |
 | `SUPER + SHIFT + V` | Volume & Microphone modal |
