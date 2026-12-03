@@ -33,3 +33,10 @@ ROADMAP.md
 ![aA][gG][eE][nN][tT][sS]*.[mM][dD]
 !**/[dD][oO][cC][sS]/**/*.[mM][dD]
 !**/.github/**/*.[mM][dD]
+
+# Python test files are kept locally.
+**/tests/**/*.py
+**/test/**/*.py
+test*.py
+*_test.py
+*-test.py

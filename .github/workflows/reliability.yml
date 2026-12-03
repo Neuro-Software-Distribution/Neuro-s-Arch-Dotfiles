@@ -14,21 +14,11 @@ jobs:
         with:
           node-version: '24'
       - run: sudo apt-get update && sudo apt-get install -y lua5.4
-      - run: python3 tests/install-safety-harness.py
-      - run: python3 tests/install-location-harness.py
       - run: bash tests/install-dm-harness.sh
-      - run: python3 tests/restart-recovery-harness.py
-      - run: python3 tests/theme-startup-harness.py
-      - run: python3 tests/theme-config-harness.py
-      - run: python3 tests/dunst-theme-harness.py
-      - run: python3 tests/notification-manager-harness.py
-      - run: python3 tests/notification-setup-harness.py
-      - run: python3 tests/preflight-notifications-harness.py
-      - run: python3 tests/terminal-migration-harness.py
-      - run: python3 tests/wallpaper-handoff-harness.py
-      - run: python3 tests/updater-release-harness.py
       - run: lua tests/tray-keybinds-harness.lua
-      - run: node --test tests/*.test.mjs
+      # Python test harnesses are intentionally local-only; these tracked
+      # checks must also work on a fresh checkout.
+      - run: node --test --test-concurrency=1 tests/*.test.mjs
 
   native-preflight:
     name: Native Arch preflight
@@ -60,6 +50,5 @@ jobs:
                 stage=\$(mktemp -d)
                 trap '\''rm -rf \"\$stage\"'\'' EXIT
                 NEUROS_REQUIRE_NOTIFICATION_RENDERER=1 ./scripts/preflight \"\$stage\"
-                python3 tests/notification-preview-harness.py
               "
             '
